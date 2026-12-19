@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panadería El Horno Dorado - Menú y Pedidos</title>
+  <style>
+    :root {
+      --primary: #b45309;
+      --primary-dark: #92400e;
+      --primary-light: #fef3c7;
+      --bg: #fdf8f5;
+      --card: #ffffff;
+      --text: #292524;
+      --muted: #78716c;
+      --border: #e7e5e4;
+      --success: #15803d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+
+    header {
+      background: var(--primary-dark);
+      color: white;
+      padding: 16px 20px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .logo { font-size: 1.4rem; font-weight: 700; }
+    .subtitle { font-size: 0.85rem; opacity: 0.9; margin-top: 2px; }
+
+    .container { max-width: 1050px; margin: 20px auto; padding: 0 15px; }
+    .hidden { display: none !important; }
+
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1c1917;
+      color: white;
+      padding: 14px 20px;
+      border-radius: 10px;
+      border-left: 5px solid #f59e0b;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+      z-index: 999;
+      font-weight: 600;
+      transform: translateY(150%);
+      transition: transform 0.3s ease;
+    }
+    #toast.show { transform: translateY(0); }
+
+    .live-status-box {
+      background: white;
+      border: 2px solid var(--primary);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 22px;
+      box-shadow: 0 4px 12px rgba(180,83,9,0.1);
+    }
+    .live-status-box.ready {
+      background: #fffbeb;
+      border-color: #d97706;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.4); }
+      70% { box-shadow: 0 0 0 10px rgba(217, 119, 6, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
+    }
+
+    .client-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 22px; }
+    @media (max-width: 780px) { .client-grid { grid-template-columns: 1fr; } }
+
+    .category-title {
+      font-size: 1.15rem;
+      color: var(--primary-dark);
+      margin: 18px 0 10px;
+      padding-bottom: 5px;
+      border-bottom: 2px solid var(--primary-light);
+    }
+    .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+    .product-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .product-name { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+    .product-desc { font-size: 0.82rem; color: var(--muted); margin-bottom: 10px; }
+    .product-footer { display: flex; justify-content: space-between; align-items: center; }
+    .price { font-weight: 700; color: var(--primary); }
+    .qty-controls { display: flex; align-items: center; gap: 8px; }
+    .qty-btn {
+      width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--primary);
+      background: white; color: var(--primary); font-weight: bold; cursor: pointer; font-size: 1rem;
+    }
+    .qty-btn:hover { background: var(--primary); color: white; }
+
+    .cart-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      height: fit-content;
+      position: sticky;
+      top: 85px;
+    }
+    .cart-item {
+      display: flex; justify-content: space-between; padding: 8px 0;
+      border-bottom: 1px dashed var(--border); font-size: 0.92rem;
+    }
+    .form-group { margin-top: 12px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .form-group input,
+    .form-group select {
+      width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: white;
+    }
+    .btn {
+      width: 100%; padding: 12px; border: none; border-radius: 8px; font-weight: 700;
+      cursor: pointer; font-size: 0.95rem; margin-top: 10px; transition: 0.2s;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🥐 Panadería El Horno Dorado</div>
+  <div class="subtitle">Pide recién horneado desde aquí</div>
+</header>
+
+<div id="toast">🔔 ¡Aviso de tu pedido!</div>
+
+<div class="container">
+  <div id="clientLiveBox" class="live-status-box hidden"></div>
+
+  <div class="client-grid">
+    <div>
+      <h2>Nuestro Menú</h2>
+      <p style="color:var(--muted); font-size:0.9rem;">Elige cuántos panes, postres o bebidas deseas.</p>
+      <div id="menuContainer"></div>
+    </div>
+
+    <div class="cart-box">
+      <h3>🧺 Tu Pedido</h3>
+      <div id="cartItems" style="margin-top:10px; color:var(--muted); font-size:0.9rem;">
+        Aún no has agregado productos.
+      </div>
+      <div style="display:flex; justify-content:space-between; font-weight:700; font-size:1.1rem; margin-top:12px;">
+        <span>Total:</span>
+        <span id="cartTotal">$0</span>
+      </div>
+
+      <div class="form-group">
+        <label>Tu Nombre *</label>
+        <input type="text" id="clientName" placeholder="Ej: María Pérez">
+      </div>
+      <div class="form-group">
+        <label>Tu WhatsApp / Teléfono *</label>
+        <input type="tel" id="clientPhone" placeholder="Ej: 3001234567">
+      </div>
+      <div class="form-group">
+        <label>¿Con qué vas a pagar? *</label>
+        <select id="clientPayment">
+          <option value="">Selecciona un método de pago</option>
+          <option value="Efectivo">Efectivo</option>
+          <option value="Nequi">Nequi</option>
+          <option value="Tarjeta">Tarjeta</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nota opcional (ej: pan bien doradito)</label>
+        <input type="text" id="clientNote" placeholder="Alguna indicación...">
+      </div>
+
+      <button class="btn btn-primary" id="btnSubmitOrder" onclick="submitOrder()">Enviar Pedido a la Panadería</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ================= CONFIGURACIÓN DE FIREBASE =================
+  const FIREBASE_URL = 'https://mi-panaderia-ce121-default-rtdb.firebaseio.com/';
+  // =============================================================
+
+  const CLEAN_DB_URL = FIREBASE_URL.trim().replace(/\/+$/, '');
+
+  const PRODUCTS = [
+    { id: 1, category: '🥖 Panes Artesanales', name: 'Pan Francés', desc: 'Corteza crujiente recién salido del horno', price: 1500 },
+    { id: 2, category: '🥖 Panes Artesanales', name: 'Croissant de Mantequilla', desc: 'Hojaldre suave 100% mantequilla', price: 3500 },
+    { id: 3, category: '🥖 Panes Artesanales', name: 'Pandebono Tradicional', desc: 'Calientito con queso fresco', price: 2500 },
+    { id: 4, category: '🥖 Panes Artesanales', name: 'Pan de Chocolate', desc: 'Relleno de chocolate semiamargo', price: 4000 },
+
+    { id: 5, category: '🍰 Postres', name: 'Porción Tres Leches', desc: 'Bizcocho húmedo con crema suave', price: 6500 },
+    { id: 6, category: '🍰 Postres', name: 'Cheesecake Frutos Rojos', desc: 'Base de galleta y salsa artesanal', price: 7500 },
+    { id: 7, category: '🍰 Postres', name: 'Alfajor de Arequipe', desc: 'Con coco rallado en los bordes', price: 3000 },
+
+    { id: 8, category: '☕ Bebidas', name: 'Café Capuchino', desc: 'Espresso con leche cremada', price: 4500 },
+    { id: 9, category: '☕ Bebidas', name: 'Chocolate Caliente', desc: 'Espumoso y tradicional', price: 4000 },
+    { id: 10, category: '☕ Bebidas', name: 'Jugo Natural de Naranja', desc: '100% exprimido al momento', price: 5000 }
+  ];
+
+  const MY_ORDER_KEY = 'panaderia_mi_pedido_id';
+
+  let cart = {};
+  let knownOrderStatus = '';
+  let isAddressFormOpen = false;
+  let draftAddressText = '';
+  let lastRenderedClientHtml = '';
+  let syncIntervalId = null;
+
+  function escapeHtml(text) {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function startSyncLoop() {
+    if (syncIntervalId) return;
+    syncIntervalId = setInterval(syncClientOrder, 2500);
+  }
+
+  function stopSyncLoop() {
+    if (syncIntervalId) {
+      clearInterval(syncIntervalId);
+      syncIntervalId = null;
+    }
+  }
+
+  function playReadyBell() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+      osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.15);
+      osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.3);
+      gain.gain.setValueAtTime(0.25, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.6);
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 4500);
+  }
+
+  function formatMoney(num) {
+    return '$' + num.toLocaleString('es-CO');
+  }
+
+  function renderMenu() {
+    const container = document.getElementById('menuContainer');
+    const categories = [...new Set(PRODUCTS.map(p => p.category))];
+    container.innerHTML = categories.map(cat => `
+      <h3 class="category-title">${escapeHtml(cat)}</h3>
+      <div class="products-grid">
+        ${PRODUCTS.filter(p => p.category === cat).map(p => `
+          <div class="product-card">
+            <div>
+              <div class="product-name">${escapeHtml(p.name)}</div>
+              <div class="product-desc">${escapeHtml(p.desc)}</div>
+            </div>
+            <div class="product-footer">
+              <span class="price">${formatMoney(p.price)}</span>
+              <div class="qty-controls">
+                <button class="qty-btn" onclick="updateQty(${p.id}, -1)">-</button>
+                <span id="qty-${p.id}" style="font-weight:700; min-width:16px; text-align:center;">0</span>
+                <button class="qty-btn" onclick="updateQty(${p.id}, 1)">+</button>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+  }
+
+  function updateQty(id, delta) {
+    cart[id] = Math.max(0, (cart[id] || 0) + delta);
+    if (cart[id] === 0) delete cart[id];
+    document.getElementById(`qty-${id}`).textContent = cart[id] || 0;
+    renderCart();
+  }
+
+  function renderCart() {
+    const container = document.getElementById('cartItems');
+    const ids = Object.keys(cart);
+    if (ids.length === 0) {
+      container.innerHTML = 'Aún no has agregado productos.';
+      document.getElementById('cartTotal').textContent = '$0';
+      return;
+    }
+    let total = 0;
+    container.innerHTML = ids.map(id => {
+      const p = PRODUCTS.find(x => x.id == id);
+      const sub = p.price * cart[id];
+      total += sub;
+      return `<div class="cart-item"><span>${cart[id]}x ${escapeHtml(p.name)}</span><strong>${formatMoney(sub)}</strong></div>`;
+    }).join('');
+    document.getElementById('cartTotal').textContent = formatMoney(total);
+  }
+
+  async function submitOrder() {
+    const ids = Object.keys(cart);
+    const name = document.getElementById('clientName').value.trim();
+    const phone = document.getElementById('clientPhone').value.trim();
+    const paymentMethod = document.getElementById('clientPayment').value;
+    const note = document.getElementById('clientNote').value.trim();
+
+    if (ids.length === 0) return alert('Por favor selecciona al menos un pan, postre o bebida.');
+    if (!name || !phone) return alert('Por favor escribe tu nombre y teléfono.');
+    if (!paymentMethod) return alert('Por favor selecciona con qué vas a pagar.');
+
+    const btn = document.getElementById('btnSubmitOrder');
+    btn.disabled = true;
+    btn.textContent = 'Enviando pedido...';
+
+    let total = 0;
+    const items = ids.map(id => {
+      const p = PRODUCTS.find(x => x.id == id);
+      total += p.price * cart[id];
+      return { name: p.name, qty: cart[id], price: p.price };
+    });
+
+    const newOrder = {
+      id: Date.now(),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      name,
+      phone,
+      paymentMethod,
+      note,
+      items,
+      total,
+      status: 'pendiente',
+      deliveryChoice: null,
+      address: ''
+    };
+
+    try {
+      const res = await fetch(`${CLEAN_DB_URL}/pedidos/${newOrder.id}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newOrder)
+      });
+
+      if (!res.ok) throw new Error('Respuesta no válida de Firebase');
+
+      localStorage.setItem(MY_ORDER_KEY, String(newOrder.id));
+      knownOrderStatus = 'pendiente';
+      isAddressFormOpen = false;
+      draftAddressText = '';
+      lastRenderedClientHtml = '';
+
+      cart = {};
+      PRODUCTS.forEach(p => document.getElementById(`qty-${p.id}`).textContent = 0);
+      renderCart();
+      document.getElementById('clientNote').value = '';
+      document.getElementById('clientPayment').value = '';
+      showToast('✅ ¡Tu pedido fue enviado a la panadería!');
+      startSyncLoop();
+      syncClientOrder();
+    } catch (err) {
+      alert('Error de conexión al enviar el pedido. Revisa tu internet o las reglas de Firebase.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Enviar Pedido a la Panadería';
+    }
+  }
+
+  async function syncClientOrder() {
+    const myId = localStorage.getItem(MY_ORDER_KEY);
+    const box = document.getElementById('clientLiveBox');
+    if (!myId) {
+      box.classList.add('hidden');
+      stopSyncLoop();
+      return;
+    }
+
+    try {
+      const res = await fetch(`${CLEAN_DB_URL}/pedidos/${myId}.json`);
+      if (!res.ok) return;
+      const order = await res.json();
+      if (!order) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      if (knownOrderStatus && knownOrderStatus !== 'listo' && order.status === 'listo') {
+        playReadyBell();
+        showToast('🎉 ¡Tu pedido ya está listo!');
+      }
+      knownOrderStatus = order.status;
+
+      box.classList.remove('hidden');
+      box.classList.toggle('ready', order.status === 'listo');
+
+      const safeName = escapeHtml(order.name);
+      const safeAddress = escapeHtml(order.address);
+      const safePayment = escapeHtml(order.paymentMethod || 'No especificado');
+      const resumenItems = (order.items || [])
+        .map(i => `${Number(i.qty) || 0}x ${escapeHtml(i.name)}`)
+        .join(', ');
+
+      let html = '';
+
+      if (order.status === 'pendiente') {
+        html = `
+          <strong>⏳ Tu pedido (#${String(order.id).slice(-4)}) está en preparación</strong>
+          <p style="margin-top:6px; font-size:0.92rem;"><b>Detalle:</b> ${resumenItems} — <b>Total: ${formatMoney(order.total)}</b></p>
+          <p style="margin-top:4px; font-size:0.9rem;"><b>Método de pago:</b> ${safePayment}</p>
+          <p style="margin-top:5px; color:var(--muted); font-size:0.9rem;">Hola <b>${safeName}</b>, estamos horneando tu orden. Te avisaremos aquí mismo en cuanto esté lista.</p>
+        `;
+      } else if (order.status === 'listo') {
+        let choiceHtml = '';
+        if (!order.deliveryChoice) {
+          choiceHtml = `
+            <div style="margin-top:12px; padding-top:12px; border-top:1px solid #fcd34d;">
+              <p style="font-weight:700; margin-bottom:8px;">¿Cómo prefieres recibir tu pedido?</p>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-success" style="margin:0; flex:1; min-width:200px;" onclick="setDeliveryChoice(${order.id}, 'recoger')">
+                  🏃 Voy a recogerlo a la panadería
+                </button>
+                <button type="button" class="btn btn-primary" style="margin:0; flex:1; min-width:200px;" onclick="openAddressBox()">
+                  🛵 Quiero que me lo lleven
+                </button>
+              </div>
+              <div id="addressForm" class="${isAddressFormOpen ? '' : 'hidden'}" style="margin-top:12px; background:white; padding:12px; border-radius:8px; border:1px solid #f59e0b;">
+                <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:6px;">📍 Escribe la dirección donde te lo llevamos:</label>
+                <input
+                  type="text"
+                  id="deliveryAddress"
+                  value="${escapeHtml(draftAddressText)}"
+                  oninput="draftAddressText = this.value"
+                  placeholder="Ej: Calle 45 # 12-30, Barrio Centro"
+                  style="width:100%; padding:10px; border-radius:8px; border:1px solid #d97706; margin-bottom:8px; font-size:0.95rem;"
+                >
+                <button type="button" class="btn btn-primary" style="margin:0;" onclick="setDeliveryChoice(${order.id}, 'domicilio')">
+                  ✅ Confirmar envío a domicilio
+                </button>
+              </div>
+            </div>
+          `;
+        } else {
+          const msg = order.deliveryChoice === 'recoger'
+            ? '✅ Listo, ya avisamos al panadero que <b>vas a recogerlo en la panadería</b>.'
+            : `✅ Listo, ya avisamos al panadero para llevarlo a: <b>${safeAddress}</b>.`;
+          choiceHtml = `<p style="margin-top:10px; color:var(--success); font-size:0.95rem;">${msg}</p>`;
+        }
+
+        html = `
+          <h3 style="color:#b45309;">🎉 ¡Tu pedido ya está LISTO!</h3>
+          <p style="margin-top:4px;">Hola <b>${safeName}</b>, tu orden (${resumenItems}) ya salió del horno.</p>
+          <p style="margin-top:4px; font-size:0.9rem;"><b>Método de pago:</b> ${safePayment}</p>
+          ${choiceHtml}
+        `;
+      } else {
+        stopSyncLoop();
+        html = `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <strong>✅ Pedido Entregado. ¡Gracias por tu compra, ${safeName}!</strong>
+            <button type="button" class="btn btn-outline" style="margin:0; width:auto; padding:6px 12px;" onclick="dismissMyOrder()">Cerrar aviso</button>
+          </div>
+        `;
+      }
+
+      if (html !== lastRenderedClientHtml) {
+        box.innerHTML = html;
+        lastRenderedClientHtml = html;
+      }
+    } catch (e) {
+      console.error('Error sincronizando pedido:', e);
+    }
+  }
+
+  function openAddressBox() {
+    isAddressFormOpen = true;
+    lastRenderedClientHtml = '';
+    syncClientOrder();
+    const input = document.getElementById('deliveryAddress');
+    if (input) input.focus();
+  }
+
+  async function setDeliveryChoice(orderId, choice) {
+    let addr = '';
+    if (choice === 'domicilio') {
+      const input = document.getElementById('deliveryAddress');
+      addr = (input ? input.value : draftAddressText).trim();
+      if (!addr) {
+        alert('Por favor escribe tu dirección para poder llevártelo.');
+        if (input) input.focus();
+        return;
+      }
+    }
+
+    try {
+      const res = await fetch(`${CLEAN_DB_URL}/pedidos/${orderId}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deliveryChoice: choice, address: addr })
+      });
+      if (!res.ok) throw new Error('Error actualizando entrega');
+      isAddressFormOpen = false;
+      lastRenderedClientHtml = '';
+      showToast('📩 Tu respuesta fue enviada al panadero.');
+      syncClientOrder();
+    } catch (e) {
+      alert('No se pudo enviar tu respuesta. Revisa tu conexión.');
+    }
+  }
+
+  function dismissMyOrder() {
+    localStorage.removeItem(MY_ORDER_KEY);
+    lastRenderedClientHtml = '';
+    stopSyncLoop();
+    document.getElementById('clientLiveBox').classList.add('hidden');
+  }
+
+  renderMenu();
+  syncClientOrder();
+  startSyncLoop();
+</script>
+</body>
+</html>

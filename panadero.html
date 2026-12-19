@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Panadero - Pedidos Recibidos</title>
+  <style>
+    :root {
+      --primary: #b45309;
+      --bg: #fdf8f5;
+      --text: #292524;
+      --muted: #78716c;
+      --border: #e7e5e4;
+      --success: #15803d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+
+    header {
+      background: #1c1917;
+      color: white;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .logo { font-size: 1.3rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      background: #ef4444;
+      color: white;
+      font-size: 0.85rem;
+      padding: 3px 10px;
+      border-radius: 14px;
+      font-weight: bold;
+    }
+
+    .container { max-width: 1100px; margin: 20px auto; padding: 0 15px; }
+
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1c1917;
+      color: white;
+      padding: 14px 20px;
+      border-radius: 10px;
+      border-left: 5px solid #f59e0b;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+      z-index: 999;
+      font-weight: 600;
+      transform: translateY(150%);
+      transition: transform 0.3s ease;
+    }
+    #toast.show { transform: translateY(0); }
+
+    .baker-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: white;
+      padding: 14px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      width: 100%; padding: 11px; border: none; border-radius: 8px; font-weight: 700;
+      cursor: pointer; font-size: 0.92rem; margin-top: 8px; transition: 0.2s;
+    }
+    .btn-success { background: var(--success); color: white; }
+    .btn-whatsapp { background: #25D366; color: white; }
+    .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f5f5f4; }
+
+    .orders-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .order-card {
+      background: white; border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; border-top: 5px solid var(--primary);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .order-card.status-listo { border-top-color: #16a34a; }
+    .order-card.status-entregado { opacity: 0.65; border-top-color: #78716c; }
+    .status-pill {
+      display: inline-block; padding: 3px 10px; border-radius: 12px;
+      font-size: 0.78rem; font-weight: 700;
+    }
+    .pill-pendiente { background: #fef3c7; color: #92400e; }
+    .pill-listo { background: #dcfce7; color: #166534; }
+    .pill-entregado { background: #e7e5e4; color: #44403c; }
+    .choice-banner {
+      margin-top: 10px; padding: 10px; border-radius: 8px;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">👨‍🍳 Panel del Panadero — El Horno Dorado</div>
+  <div>Pendientes: <span class="badge" id="pendingBadge">0</span></div>
+</header>
+
+<div id="toast">🔔 ¡Nuevo pedido recibido!</div>
+
+<div class="container">
+  <div class="baker-toolbar">
+    <div>
+      <h2>Pedidos de Clientes (En Vivo)</h2>
+      <small style="color:var(--muted);">Recibirás pedidos desde cualquier celular que escanee tu QR.</small>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn btn-outline" style="margin:0; width:auto;" onclick="playBell()">🔔 Activar / Probar Timbre</button>
+      <button class="btn btn-outline" style="margin:0; width:auto;" onclick="clearDelivered()">🧹 Limpiar Entregados</button>
+    </div>
+  </div>
+
+  <div id="ordersContainer" class="orders-list"></div>
+</div>
+
+<script>
+  // ================= CONFIGURACIÓN DE FIREBASE =================
+  const FIREBASE_URL = 'https://mi-panaderia-ce121-default-rtdb.firebaseio.com/';
+  // =============================================================
+
+  const CLEAN_DB_URL = FIREBASE_URL.trim().replace(/\/+$/, '');
+  let knownOrders = {};
+  let isFirstLoad = true;
+  let cachedOrdersList = [];
+
+  function escapeHtml(text) {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatWhatsappPhone(phone) {
+    const digits = String(phone ?? '').replace(/\D/g, '');
+    return digits.length === 10 ? '57' + digits : digits;
+  }
+
+  function playBell() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, ctx.currentTime);
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.28, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.6);
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 5000);
+  }
+
+  function formatMoney(num) {
+    return '$' + num.toLocaleString('es-CO');
+  }
+
+  function renderBakerOrders(orders) {
+    const pendingCount = orders.filter(o => o.status === 'pendiente').length;
+    document.getElementById('pendingBadge').textContent = pendingCount;
+
+    const container = document.getElementById('ordersContainer');
+    if (orders.length === 0) {
+      container.innerHTML = '<p style="color:var(--muted);">No hay pedidos aún. Cuando un cliente pida desde su celular, aparecerá aquí al instante.</p>';
+      return;
+    }
+
+    container.innerHTML = orders.map(o => {
+      const safeName = escapeHtml(o.name);
+      const safePhone = escapeHtml(o.phone);
+      const safePayment = escapeHtml(o.paymentMethod || 'No especificado');
+      const safeNote = escapeHtml(o.note);
+      const safeAddress = escapeHtml(o.address);
+      const safeTime = escapeHtml(o.time);
+      const safeStatus = escapeHtml(o.status);
+
+      const itemsHtml = (o.items || [])
+        .map(i => `<div>• <b>${Number(i.qty) || 0}x</b> ${escapeHtml(i.name)}</div>`)
+        .join('');
+
+      let choiceInfo = '';
+      if (o.deliveryChoice === 'recoger') {
+        choiceInfo = `<div class="choice-banner">🏃 <b>Cliente responde:</b> Viene a recogerlo a la panadería.</div>`;
+      } else if (o.deliveryChoice === 'domicilio') {
+        choiceInfo = `<div class="choice-banner">🛵 <b>Cliente responde:</b> Llevar a domicilio → <b>${safeAddress}</b></div>`;
+      }
+
+      const waText = encodeURIComponent(`¡Hola ${o.name}! Tu pedido en Panadería El Horno Dorado ya está LISTO. ¿Vienes a recogerlo o te lo llevamos a domicilio?`);
+      const waPhone = formatWhatsappPhone(o.phone);
+
+      return `
+        <div class="order-card status-${safeStatus}">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong>Pedido #${String(o.id).slice(-4)} • ${safeTime}</strong>
+            <span class="status-pill pill-${safeStatus}">${safeStatus.toUpperCase()}</span>
+          </div>
+          <div style="margin-bottom:8px;">
+            <div>👤 <b>${safeName}</b> (${safePhone})</div>
+            <div style="font-size:0.88rem; color:#1c1917; margin-top:2px;">💳 Pago: <b>${safePayment}</b></div>
+            ${o.note ? `<div style="font-size:0.85rem; color:#b45309;">📝 Nota: ${safeNote}</div>` : ''}
+          </div>
+          <div style="background:#fafaf9; padding:8px; border-radius:8px; font-size:0.92rem; margin-bottom:8px;">
+            ${itemsHtml}
+            <div style="margin-top:6px; border-top:1px solid #e7e5e4; padding-top:4px; font-weight:700;">
+              Total: ${formatMoney(o.total)}
+            </div>
+          </div>
+          ${choiceInfo}
+          ${o.status === 'pendiente' ? `
+            <button class="btn btn-success" onclick="changeOrderStatus(${o.id}, 'listo')">✅ Avisar al Celular: Pedido Listo</button>
+          ` : ''}
+          ${o.status !== 'entregado' ? `
+            <a href="https://wa.me/${waPhone}?text=${waText}" target="_blank" style="text-decoration:none;">
+              <button class="btn btn-whatsapp" type="button">💬 Avisar por WhatsApp</button>
+            </a>
+            <button class="btn btn-outline" onclick="changeOrderStatus(${o.id}, 'entregado')">📦 Marcar como Entregado</button>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function changeOrderStatus(orderId, newStatus) {
+    try {
+      const res = await fetch(`${CLEAN_DB_URL}/pedidos/${orderId}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (!res.ok) throw new Error('Error actualizando estado');
+      syncBakerOrders();
+    } catch (e) {
+      alert('Error de conexión al actualizar el pedido.');
+    }
+  }
+
+  async function clearDelivered() {
+    const delivered = cachedOrdersList.filter(o => o.status === 'entregado');
+    if (delivered.length === 0) {
+      return alert('No hay pedidos entregados para limpiar.');
+    }
+    if (!confirm(`¿Seguro que deseas eliminar ${delivered.length} pedido(s) entregado(s)?`)) {
+      return;
+    }
+    try {
+      await Promise.all(
+        delivered.map(o => fetch(`${CLEAN_DB_URL}/pedidos/${o.id}.json`, { method: 'DELETE' }))
+      );
+      showToast(`🧹 Se limpiaron ${delivered.length} pedido(s) entregado(s).`);
+      syncBakerOrders();
+    } catch (e) {
+      alert('Error de conexión al limpiar los pedidos entregados.');
+    }
+  }
+
+  async function syncBakerOrders() {
+    try {
+      const res = await fetch(`${CLEAN_DB_URL}/pedidos.json`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const orders = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
+      cachedOrdersList = orders;
+
+      if (!isFirstLoad) {
+        orders.forEach(o => {
+          const prev = knownOrders[o.id];
+          if (!prev) {
+            playBell();
+            showToast(`🔔 ¡Nuevo pedido de ${o.name}!`);
+          } else if (!prev.deliveryChoice && o.deliveryChoice) {
+            playBell();
+            showToast(`📩 ${o.name} responde: ${o.deliveryChoice === 'recoger' ? 'Viene a recogerlo' : 'Llevar a: ' + o.address}`);
+          }
+        });
+      }
+
+      knownOrders = {};
+      orders.forEach(o => { knownOrders[o.id] = { status: o.status, deliveryChoice: o.deliveryChoice }; });
+      isFirstLoad = false;
+
+      renderBakerOrders(orders);
+    } catch (e) {
+      console.error('Error sincronizando panel panadero:', e);
+    }
+  }
+
+  syncBakerOrders();
+  setInterval(syncBakerOrders, 2500);
+</script>
+</body>
+</html>
