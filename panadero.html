@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Panadero - Pedidos Recibidos</title>
+  <title>Panel Panadero - Pedidos y Ventas</title>
   <style>
     :root {
       --primary: #b45309;
@@ -12,6 +12,7 @@
       --muted: #78716c;
       --border: #e7e5e4;
       --success: #15803d;
+      --info: #1d4ed8;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -60,6 +61,26 @@
     }
     #toast.show { transform: translateY(0); }
 
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+      border-left: 5px solid var(--primary);
+    }
+    .stat-card.green { border-left-color: var(--success); }
+    .stat-card.blue { border-left-color: var(--info); }
+    .stat-label { font-size: 0.82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .stat-value { font-size: 1.45rem; font-weight: 700; margin-top: 6px; color: var(--text); }
+    .stat-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
     .baker-toolbar {
       display: flex;
       justify-content: space-between;
@@ -78,6 +99,7 @@
       cursor: pointer; font-size: 0.92rem; margin-top: 8px; transition: 0.2s;
     }
     .btn-success { background: var(--success); color: white; }
+    .btn-excel { background: #166534; color: white; }
     .btn-whatsapp { background: #25D366; color: white; }
     .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
     .btn-outline:hover { background: #f5f5f4; }
@@ -113,12 +135,37 @@
 <div id="toast">🔔 ¡Nuevo pedido recibido!</div>
 
 <div class="container">
+  <!-- RESUMEN FINANCIERO EN PESOS -->
+  <div class="stats-grid">
+    <div class="stat-card blue">
+      <div class="stat-label">Pedidos entregados hoy</div>
+      <div class="stat-value" id="statCountToday">0</div>
+      <div class="stat-sub">Registrados en contabilidad</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Vendido hoy</div>
+      <div class="stat-value" id="statSalesToday">$0</div>
+      <div class="stat-sub" id="statDateLabel">Fecha de hoy</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Ganancia de hoy</div>
+      <div class="stat-value" id="statProfitToday">$0</div>
+      <div class="stat-sub" id="statMarginLabel">Margen estimado: 40%</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Total ganado en el mes</div>
+      <div class="stat-value" id="statProfitMonth">$0</div>
+      <div class="stat-sub" id="statSalesMonth">Vendido mes: $0</div>
+    </div>
+  </div>
+
   <div class="baker-toolbar">
     <div>
       <h2>Pedidos de Clientes (En Vivo)</h2>
-      <small style="color:var(--muted);">Recibirás pedidos desde cualquier celular que escanee tu QR.</small>
+      <small style="color:var(--muted);">Al marcar un pedido como <b>Entregado</b>, se registra automáticamente en el reporte de Excel.</small>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn btn-excel" style="margin:0; width:auto;" onclick="exportToExcel()">📥 Descargar Excel (.csv)</button>
       <button class="btn btn-outline" style="margin:0; width:auto;" onclick="playBell()">🔔 Activar / Probar Timbre</button>
       <button class="btn btn-outline" style="margin:0; width:auto;" onclick="clearDelivered()">🧹 Limpiar Entregados</button>
     </div>
@@ -128,14 +175,16 @@
 </div>
 
 <script>
-  // ================= CONFIGURACIÓN DE FIREBASE =================
+  // ================= CONFIGURACIÓN =================
   const FIREBASE_URL = 'https://mi-panaderia-ce121-default-rtdb.firebaseio.com/';
-  // =============================================================
+  const MARGEN_GANANCIA = 0.40; // 0.40 = 40% de ganancia sobre cada venta
+  // =================================================
 
   const CLEAN_DB_URL = FIREBASE_URL.trim().replace(/\/+$/, '');
   let knownOrders = {};
   let isFirstLoad = true;
   let cachedOrdersList = [];
+  let cachedSalesList = [];
 
   function escapeHtml(text) {
     return String(text ?? '')
@@ -149,6 +198,22 @@
   function formatWhatsappPhone(phone) {
     const digits = String(phone ?? '').replace(/\D/g, '');
     return digits.length === 10 ? '57' + digits : digits;
+  }
+
+  function formatMoney(num) {
+    return '$' + Math.round(Number(num) || 0).toLocaleString('es-CO');
+  }
+
+  function getTodayKey() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function getMonthKey() {
+    return getTodayKey().slice(0, 7);
   }
 
   function playBell() {
@@ -175,8 +240,38 @@
     setTimeout(() => t.classList.remove('show'), 5000);
   }
 
-  function formatMoney(num) {
-    return '$' + num.toLocaleString('es-CO');
+  function renderStats(sales) {
+    const todayKey = getTodayKey();
+    const monthKey = getMonthKey();
+
+    let countToday = 0;
+    let salesToday = 0;
+    let profitToday = 0;
+    let salesMonth = 0;
+    let profitMonth = 0;
+
+    sales.forEach(s => {
+      const total = Number(s.total) || 0;
+      const profit = Number(s.profit) || (total * MARGEN_GANANCIA);
+
+      if (s.dateKey === todayKey) {
+        countToday += 1;
+        salesToday += total;
+        profitToday += profit;
+      }
+      if (s.monthKey === monthKey) {
+        salesMonth += total;
+        profitMonth += profit;
+      }
+    });
+
+    document.getElementById('statCountToday').textContent = countToday;
+    document.getElementById('statSalesToday').textContent = formatMoney(salesToday);
+    document.getElementById('statProfitToday').textContent = formatMoney(profitToday);
+    document.getElementById('statProfitMonth').textContent = formatMoney(profitMonth);
+    document.getElementById('statSalesMonth').textContent = `Vendido mes: ${formatMoney(salesMonth)}`;
+    document.getElementById('statDateLabel').textContent = `Hoy: ${todayKey}`;
+    document.getElementById('statMarginLabel').textContent = `Margen estimado: ${Math.round(MARGEN_GANANCIA * 100)}%`;
   }
 
   function renderBakerOrders(orders) {
@@ -244,6 +339,34 @@
     }).join('');
   }
 
+  async function recordSale(order) {
+    const total = Number(order.total) || 0;
+    const profit = Math.round(total * MARGEN_GANANCIA);
+    const cost = total - profit;
+    const dateKey = getTodayKey();
+    const monthKey = getMonthKey();
+
+    const saleEntry = {
+      id: order.id,
+      dateKey,
+      monthKey,
+      time: order.time || '',
+      clientName: order.name || '',
+      phone: order.phone || '',
+      paymentMethod: order.paymentMethod || 'No especificado',
+      itemsSummary: (order.items || []).map(i => `${i.qty}x ${i.name}`).join(' | '),
+      total,
+      cost,
+      profit
+    };
+
+    await fetch(`${CLEAN_DB_URL}/ventas/${order.id}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(saleEntry)
+    });
+  }
+
   async function changeOrderStatus(orderId, newStatus) {
     try {
       const res = await fetch(`${CLEAN_DB_URL}/pedidos/${orderId}.json`, {
@@ -252,7 +375,16 @@
         body: JSON.stringify({ status: newStatus })
       });
       if (!res.ok) throw new Error('Error actualizando estado');
-      syncBakerOrders();
+
+      if (newStatus === 'entregado') {
+        const order = cachedOrdersList.find(o => o.id == orderId);
+        if (order) {
+          await recordSale(order);
+          showToast(`💰 Venta registrada en Excel: ${formatMoney(order.total)}`);
+        }
+      }
+
+      syncAll();
     } catch (e) {
       alert('Error de conexión al actualizar el pedido.');
     }
@@ -263,53 +395,132 @@
     if (delivered.length === 0) {
       return alert('No hay pedidos entregados para limpiar.');
     }
-    if (!confirm(`¿Seguro que deseas eliminar ${delivered.length} pedido(s) entregado(s)?`)) {
+    if (!confirm(`¿Seguro que deseas quitar ${delivered.length} pedido(s) de la pantalla? (El historial en /ventas y el Excel se conservan).`)) {
       return;
     }
     try {
       await Promise.all(
         delivered.map(o => fetch(`${CLEAN_DB_URL}/pedidos/${o.id}.json`, { method: 'DELETE' }))
       );
-      showToast(`🧹 Se limpiaron ${delivered.length} pedido(s) entregado(s).`);
-      syncBakerOrders();
+      showToast(`🧹 Se limpiaron ${delivered.length} tarjeta(s). El registro de Excel sigue intacto.`);
+      syncAll();
     } catch (e) {
       alert('Error de conexión al limpiar los pedidos entregados.');
     }
   }
 
-  async function syncBakerOrders() {
-    try {
-      const res = await fetch(`${CLEAN_DB_URL}/pedidos.json`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const orders = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
-      cachedOrdersList = orders;
+  function csvCell(val) {
+    const str = String(val ?? '').replace(/"/g, '""');
+    return `"${str}"`;
+  }
 
-      if (!isFirstLoad) {
-        orders.forEach(o => {
-          const prev = knownOrders[o.id];
-          if (!prev) {
-            playBell();
-            showToast(`🔔 ¡Nuevo pedido de ${o.name}!`);
-          } else if (!prev.deliveryChoice && o.deliveryChoice) {
-            playBell();
-            showToast(`📩 ${o.name} responde: ${o.deliveryChoice === 'recoger' ? 'Viene a recogerlo' : 'Llevar a: ' + o.address}`);
-          }
-        });
+  function exportToExcel() {
+    if (cachedSalesList.length === 0) {
+      return alert('Aún no hay ventas entregadas para exportar.');
+    }
+
+    const monthKey = getMonthKey();
+    let totalMesVendido = 0;
+    let totalMesGanado = 0;
+
+    const headers = [
+      'ID Pedido',
+      'Fecha',
+      'Hora',
+      'Cliente',
+      'Teléfono',
+      'Método de Pago',
+      'Productos',
+      'Total Vendido (COP)',
+      'Costo Estimado (COP)',
+      'Ganancia Neta (COP)'
+    ];
+
+    const rows = cachedSalesList.map(s => {
+      const total = Number(s.total) || 0;
+      const profit = Number(s.profit) || Math.round(total * MARGEN_GANANCIA);
+      const cost = Number(s.cost) || (total - profit);
+
+      if (s.monthKey === monthKey) {
+        totalMesVendido += total;
+        totalMesGanado += profit;
       }
 
-      knownOrders = {};
-      orders.forEach(o => { knownOrders[o.id] = { status: o.status, deliveryChoice: o.deliveryChoice }; });
-      isFirstLoad = false;
+      return [
+        s.id,
+        s.dateKey || '',
+        s.time || '',
+        s.clientName || '',
+        s.phone || '',
+        s.paymentMethod || '',
+        s.itemsSummary || '',
+        total,
+        cost,
+        profit
+      ].map(csvCell).join(';');
+    });
 
-      renderBakerOrders(orders);
+    rows.push('');
+    rows.push(['', '', '', '', '', '', `RESUMEN MES (${monthKey})`, totalMesVendido, totalMesVendido - totalMesGanado, totalMesGanado].map(csvCell).join(';'));
+
+    const csvContent = '\uFEFF' + [headers.map(csvCell).join(';'), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ventas_panaderia_${monthKey}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  async function syncAll() {
+    try {
+      const [ordersRes, salesRes] = await Promise.all([
+        fetch(`${CLEAN_DB_URL}/pedidos.json`),
+        fetch(`${CLEAN_DB_URL}/ventas.json`)
+      ]);
+
+      if (ordersRes.ok) {
+        const data = await ordersRes.json();
+        const orders = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
+        cachedOrdersList = orders;
+
+        if (!isFirstLoad) {
+          orders.forEach(o => {
+            const prev = knownOrders[o.id];
+            if (!prev) {
+              playBell();
+              showToast(`🔔 ¡Nuevo pedido de ${o.name}!`);
+            } else if (!prev.deliveryChoice && o.deliveryChoice) {
+              playBell();
+              showToast(`📩 ${o.name} responde: ${o.deliveryChoice === 'recoger' ? 'Viene a recogerlo' : 'Llevar a: ' + o.address}`);
+            }
+          });
+        }
+
+        knownOrders = {};
+        orders.forEach(o => { knownOrders[o.id] = { status: o.status, deliveryChoice: o.deliveryChoice }; });
+        isFirstLoad = false;
+
+        renderBakerOrders(orders);
+      }
+
+      if (salesRes.ok) {
+        const salesData = await salesRes.json();
+        const sales = salesData ? Object.values(salesData).sort((a, b) => b.id - a.id) : [];
+        cachedSalesList = sales;
+        renderStats(sales);
+      }
     } catch (e) {
       console.error('Error sincronizando panel panadero:', e);
     }
   }
 
-  syncBakerOrders();
-  setInterval(syncBakerOrders, 2500);
+  syncAll();
+  setInterval(syncAll, 2500);
 </script>
 </body>
 </html>
