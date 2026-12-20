@@ -163,11 +163,11 @@
 
       <div class="form-group">
         <label>Tu Nombre *</label>
-        <input type="text" id="clientName" placeholder="Ej: María Pérez">
+       <input type="text" id="clientName" placeholder="Ej: María Pérez" oninput="this.value = this.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]/g, '')">
       </div>
       <div class="form-group">
         <label>Tu WhatsApp / Teléfono *</label>
-        <input type="tel" id="clientPhone" placeholder="Ej: 3001234567">
+        <input type="tel" id="clientPhone" placeholder="Ej: 3001234567" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
       </div>
       <div class="form-group">
         <label>¿Con qué vas a pagar? *</label>
@@ -179,8 +179,8 @@
         </select>
       </div>
       <div class="form-group">
-        <label>Nota opcional (ej: pan bien doradito)</label>
-        <input type="text" id="clientNote" placeholder="Alguna indicación...">
+        <label>Número de mesa</label>
+        <input type="text" id="clientNote" placeholder="Ej: Mesa 4" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
       </div>
 
       <button class="btn btn-primary" id="btnSubmitOrder" onclick="submitOrder()">Enviar Pedido a la Panadería</button>
@@ -329,6 +329,8 @@
 
     if (ids.length === 0) return alert('Por favor selecciona al menos un pan, postre o bebida.');
     if (!name || !phone) return alert('Por favor escribe tu nombre y teléfono.');
+    if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(name)) return alert('El nombre solo debe contener letras.');
+    if (!/^[0-9]+$/.test(phone)) return alert('El teléfono solo debe contener números.');
     if (!paymentMethod) return alert('Por favor selecciona con qué vas a pagar.');
 
     const btn = document.getElementById('btnSubmitOrder');
