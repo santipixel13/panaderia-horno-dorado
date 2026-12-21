@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Panadero - Pedidos y Ventas</title>
+  <title>Panel Panadero - Pedidos, Inventario y Ventas</title>
   <style>
     :root {
       --primary: #b45309;
@@ -13,6 +13,7 @@
       --border: #e7e5e4;
       --success: #15803d;
       --info: #1d4ed8;
+      --dark-btn: #0f172a;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -42,7 +43,7 @@
       font-weight: bold;
     }
 
-    .container { max-width: 1100px; margin: 20px auto; padding: 0 15px; }
+    .container { max-width: 1180px; margin: 20px auto; padding: 0 15px; }
 
     #toast {
       position: fixed;
@@ -80,6 +81,61 @@
     .stat-label { font-size: 0.82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
     .stat-value { font-size: 1.45rem; font-weight: 700; margin-top: 6px; color: var(--text); }
     .stat-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+    /* PANEL DE INVENTARIO ESTILO TARJETAS */
+    .inventory-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .inventory-box h3 { font-size: 1.05rem; margin-bottom: 14px; color: #0f172a; }
+    .inventory-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .inv-item {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .inv-label {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .inv-input {
+      width: 72px;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .btn-save-inv {
+      background: var(--dark-btn);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-save-inv:hover { background: #1e293b; }
 
     .baker-toolbar {
       display: flex;
@@ -159,10 +215,17 @@
     </div>
   </div>
 
+  <!-- INVENTARIO / CANTIDAD DISPONIBLE -->
+  <div class="inventory-box">
+    <h3>📦 Cantidad Disponible (Inventario en Vivo)</h3>
+    <div id="inventoryGrid" class="inventory-grid"></div>
+    <button class="btn-save-inv" onclick="saveInventory()">💾 Guardar Cantidad Disponible</button>
+  </div>
+
   <div class="baker-toolbar">
     <div>
       <h2>Pedidos de Clientes (En Vivo)</h2>
-      <small style="color:var(--muted);">Al marcar un pedido como <b>Entregado</b>, se registra automáticamente en el reporte de Excel.</small>
+      <small style="color:var(--muted);">Al marcar un pedido como <b>Entregado</b>, se descuenta el inventario y se registra en el Excel.</small>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <button class="btn btn-excel" style="margin:0; width:auto;" onclick="exportToExcel()">📥 Descargar Excel (.csv)</button>
@@ -177,14 +240,41 @@
 <script>
   // ================= CONFIGURACIÓN =================
   const FIREBASE_URL = 'https://mi-panaderia-ce121-default-rtdb.firebaseio.com/';
-  const MARGEN_GANANCIA = 0.40; // 0.40 = 40% de ganancia sobre cada venta
+  const MARGEN_GANANCIA = 0.40; // 40% de ganancia sobre venta
+
+  // Datos del negocio para el comprobante / factura por WhatsApp
+  const NEGOCIO_NOMBRE = 'Panadería El Horno Dorado';
+  const NEGOCIO_NIT = '900.000.000-1'; // Cámbialo por tu NIT real
+  const NEGOCIO_DIR = 'Bogotá, Colombia';
+  const IMPOCONSUMO_PCT = 0.08; // 8% impuesto al consumo (incluido en el precio)
   // =================================================
 
   const CLEAN_DB_URL = FIREBASE_URL.trim().replace(/\/+$/, '');
+
+  const PRODUCTS = [
+    { id: 1, icon: '🥚', name: 'Huevos Pericos con Arepa' },
+    { id: 2, icon: '🍲', name: 'Caldo de Costilla' },
+    { id: 3, icon: '🧀', name: 'Tamal Santafereño' },
+    { id: 4, icon: '🍰', name: 'Porción Tres Leches' },
+    { id: 5, icon: '🍓', name: 'Cheesecake Frutos Rojos' },
+    { id: 6, icon: '🍪', name: 'Alfajor de Arequipe' },
+    { id: 7, icon: '☕', name: 'Café Capuchino' },
+    { id: 8, icon: '🍫', name: 'Chocolate Caliente' },
+    { id: 9, icon: '🍵', name: 'Aromática de Frutas' },
+    { id: 10, icon: '🍊', name: 'Jugo Natural de Naranja' },
+    { id: 11, icon: '🧊', name: 'Café Helado' },
+    { id: 12, icon: '🍋', name: 'Limonada Natural' },
+    { id: 13, icon: '🥖', name: 'Pan Francés' },
+    { id: 14, icon: '🥐', name: 'Croissant de Mantequilla' },
+    { id: 15, icon: '🫓', name: 'Pandebono Tradicional' },
+    { id: 16, icon: '🍞', name: 'Pan de Chocolate' }
+  ];
+
   let knownOrders = {};
   let isFirstLoad = true;
   let cachedOrdersList = [];
   let cachedSalesList = [];
+  let stockMap = {};
 
   function escapeHtml(text) {
     return String(text ?? '')
@@ -238,6 +328,76 @@
     t.textContent = msg;
     t.classList.add('show');
     setTimeout(() => t.classList.remove('show'), 5000);
+  }
+
+  function renderInventory() {
+    const grid = document.getElementById('inventoryGrid');
+    grid.innerHTML = PRODUCTS.map(p => {
+      const val = stockMap[p.id] !== undefined ? stockMap[p.id] : 10;
+      return `
+        <div class="inv-item">
+          <div class="inv-label"><span>${p.icon}</span> ${escapeHtml(p.name)}</div>
+          <input type="number" min="0" class="inv-input" id="inv-${p.id}" value="${val}">
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function saveInventory() {
+    const newStock = {};
+    PRODUCTS.forEach(p => {
+      const el = document.getElementById(`inv-${p.id}`);
+      newStock[p.id] = Math.max(0, parseInt(el.value, 10) || 0);
+    });
+    try {
+      const res = await fetch(`${CLEAN_DB_URL}/inventario.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newStock)
+      });
+      if (!res.ok) throw new Error('Error guardando');
+      stockMap = newStock;
+      showToast('💾 Cantidad disponible guardada correctamente.');
+    } catch (e) {
+      alert('No se pudo guardar el inventario.');
+    }
+  }
+
+  function buildInvoiceMessage(order) {
+    const total = Number(order.total) || 0;
+    const base = Math.round(total / (1 + IMPOCONSUMO_PCT));
+    const impuesto = total - base;
+    const numFactura = `FE-${String(order.id).slice(-6)}`;
+    const fecha = order.date || getTodayKey();
+    const hora = order.time || '';
+    const docCliente = order.clientDoc || '222222222222';
+
+    const itemsTexto = (order.items || [])
+      .map(i => `• ${i.qty}x ${i.name} (${formatMoney(i.price)} c/u) = ${formatMoney(i.qty * i.price)}`)
+      .join('\n');
+
+    return encodeURIComponent(
+`*FACTURA ELECTRÓNICA DE VENTA (COMPROBANTE)*
+*${NEGOCIO_NOMBRE}*
+NIT: ${NEGOCIO_NIT}
+Dir: ${NEGOCIO_DIR}
+------------------------------
+*No. Factura:* ${numFactura}
+*Fecha:* ${fecha}  *Hora:* ${hora}
+*Cliente:* ${order.name}
+*Doc/NIT:* ${docCliente}
+*Tel:* ${order.phone}
+------------------------------
+*DETALLE:*
+${itemsTexto}
+------------------------------
+Subtotal (Base): ${formatMoney(base)}
+Impoconsumo (8%): ${formatMoney(impuesto)}
+*TOTAL A PAGAR: ${formatMoney(total)}*
+*Método de pago:* ${order.paymentMethod || 'No especificado'}
+------------------------------
+_Nota: Este es un comprobante digital informativo. La factura electrónica con validación previa CUFE y QR ante la DIAN se emite mediante proveedor tecnológico autorizado._`
+    );
   }
 
   function renderStats(sales) {
@@ -299,12 +459,12 @@
 
       let choiceInfo = '';
       if (o.deliveryChoice === 'recoger') {
-        choiceInfo = `<div class="choice-banner">🏃 <b>Cliente responde:</b> Viene a recogerlo a la panadería.</div>`;
-      } else if (o.deliveryChoice === 'domicilio') {
-        choiceInfo = `<div class="choice-banner">🛵 <b>Cliente responde:</b> Llevar a domicilio → <b>${safeAddress}</b></div>`;
+        choiceInfo = `<div class="choice-banner">🏃 <b>Cliente responde:</b> Viene a recogerlo (${safeAddress}).</div>`;
+      } else if (o.deliveryChoice === 'en_panaderia') {
+        choiceInfo = `<div class="choice-banner">🏪 <b>Cliente responde:</b> Ya está en la panadería.</div>`;
       }
 
-      const waText = encodeURIComponent(`¡Hola ${o.name}! Tu pedido en Panadería El Horno Dorado ya está LISTO. ¿Vienes a recogerlo o te lo llevamos a domicilio?`);
+      const waInvoice = buildInvoiceMessage(o);
       const waPhone = formatWhatsappPhone(o.phone);
 
       return `
@@ -316,7 +476,7 @@
           <div style="margin-bottom:8px;">
             <div>👤 <b>${safeName}</b> (${safePhone})</div>
             <div style="font-size:0.88rem; color:#1c1917; margin-top:2px;">💳 Pago: <b>${safePayment}</b></div>
-           ${o.note ? `<div style="font-size:0.85rem; color:#b45309;">🪑 Mesa: ${safeNote}</div>` : ''}
+            ${o.note ? `<div style="font-size:0.85rem; color:#b45309;">🪑 Mesa: ${safeNote}</div>` : ''}
           </div>
           <div style="background:#fafaf9; padding:8px; border-radius:8px; font-size:0.92rem; margin-bottom:8px;">
             ${itemsHtml}
@@ -328,10 +488,10 @@
           ${o.status === 'pendiente' ? `
             <button class="btn btn-success" onclick="changeOrderStatus(${o.id}, 'listo')">✅ Avisar al Celular: Pedido Listo</button>
           ` : ''}
+          <a href="https://wa.me/${waPhone}?text=${waInvoice}" target="_blank" style="text-decoration:none;">
+            <button class="btn btn-whatsapp" type="button">🧾 Enviar Factura por WhatsApp</button>
+          </a>
           ${o.status !== 'entregado' ? `
-            <a href="https://wa.me/${waPhone}?text=${waText}" target="_blank" style="text-decoration:none;">
-              <button class="btn btn-whatsapp" type="button">💬 Avisar por WhatsApp</button>
-            </a>
             <button class="btn btn-outline" onclick="changeOrderStatus(${o.id}, 'entregado')">📦 Marcar como Entregado</button>
           ` : ''}
         </div>
@@ -367,6 +527,23 @@
     });
   }
 
+  async function discountStock(order) {
+    const updated = { ...stockMap };
+    (order.items || []).forEach(item => {
+      if (item.id !== undefined) {
+        const current = updated[item.id] !== undefined ? Number(updated[item.id]) : 10;
+        updated[item.id] = Math.max(0, current - (Number(item.qty) || 0));
+      }
+    });
+    await fetch(`${CLEAN_DB_URL}/inventario.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated)
+    });
+    stockMap = updated;
+    renderInventory();
+  }
+
   async function changeOrderStatus(orderId, newStatus) {
     try {
       const res = await fetch(`${CLEAN_DB_URL}/pedidos/${orderId}.json`, {
@@ -380,7 +557,8 @@
         const order = cachedOrdersList.find(o => o.id == orderId);
         if (order) {
           await recordSale(order);
-          showToast(`💰 Venta registrada en Excel: ${formatMoney(order.total)}`);
+          await discountStock(order);
+          showToast(`💰 Venta registrada e inventario descontado: ${formatMoney(order.total)}`);
         }
       }
 
@@ -402,7 +580,7 @@
       await Promise.all(
         delivered.map(o => fetch(`${CLEAN_DB_URL}/pedidos/${o.id}.json`, { method: 'DELETE' }))
       );
-      showToast(`🧹 Se limpiaron ${delivered.length} tarjeta(s). El registro de Excel sigue intacto.`);
+      showToast(`🧹 Se limpiaron ${delivered.length} tarjeta(s).`);
       syncAll();
     } catch (e) {
       alert('Error de conexión al limpiar los pedidos entregados.');
@@ -453,16 +631,8 @@
     ];
 
     const headers = [
-      'ID Pedido',
-      'Fecha',
-      'Hora',
-      'Cliente',
-      'Teléfono',
-      'Método de Pago',
-      'Productos',
-      'Total Vendido (COP)',
-      'Costo Estimado (COP)',
-      'Ganancia Neta (COP)'
+      'ID Pedido', 'Fecha', 'Hora', 'Cliente', 'Teléfono', 'Método de Pago',
+      'Productos', 'Total Vendido (COP)', 'Costo Estimado (COP)', 'Ganancia Neta (COP)'
     ];
 
     const rows = cachedSalesList.map(s => {
@@ -471,25 +641,12 @@
       const cost = Number(s.cost) || (total - profit);
 
       return [
-        s.id,
-        s.dateKey || '',
-        s.time || '',
-        s.clientName || '',
-        s.phone || '',
-        s.paymentMethod || '',
-        s.itemsSummary || '',
-        total,
-        cost,
-        profit
+        s.id, s.dateKey || '', s.time || '', s.clientName || '', s.phone || '',
+        s.paymentMethod || '', s.itemsSummary || '', total, cost, profit
       ].map(csvCell).join(';');
     });
 
-    const csvContent = '\uFEFF' + [
-      ...summaryRows,
-      headers.map(csvCell).join(';'),
-      ...rows
-    ].join('\n');
-
+    const csvContent = '\uFEFF' + [...summaryRows, headers.map(csvCell).join(';'), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
 
@@ -504,10 +661,17 @@
 
   async function syncAll() {
     try {
-      const [ordersRes, salesRes] = await Promise.all([
+      const [ordersRes, salesRes, invRes] = await Promise.all([
         fetch(`${CLEAN_DB_URL}/pedidos.json`),
-        fetch(`${CLEAN_DB_URL}/ventas.json`)
+        fetch(`${CLEAN_DB_URL}/ventas.json`),
+        fetch(`${CLEAN_DB_URL}/inventario.json`)
       ]);
+
+      if (invRes.ok && isFirstLoad) {
+        const invData = await invRes.json();
+        if (invData) stockMap = invData;
+        renderInventory();
+      }
 
       if (ordersRes.ok) {
         const data = await ordersRes.json();
@@ -522,7 +686,7 @@
               showToast(`🔔 ¡Nuevo pedido de ${o.name}!`);
             } else if (!prev.deliveryChoice && o.deliveryChoice) {
               playBell();
-              showToast(`📩 ${o.name} responde: ${o.deliveryChoice === 'recoger' ? 'Viene a recogerlo' : 'Llevar a: ' + o.address}`);
+              showToast(`📩 ${o.name} responde: ${o.deliveryChoice === 'recoger' ? 'Viene a recogerlo (' + o.address + ')' : 'Ya está en la panadería'}`);
             }
           });
         }
@@ -541,10 +705,11 @@
         renderStats(sales);
       }
     } catch (e) {
-      console.error('Error sincronizando panel panadero:', e);
+      console.error('Error sincronizando:', e);
     }
   }
 
+  renderInventory();
   syncAll();
   setInterval(syncAll, 2500);
 </script>

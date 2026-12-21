@@ -33,7 +33,7 @@
     .logo { font-size: 1.4rem; font-weight: 700; }
     .subtitle { font-size: 0.85rem; opacity: 0.9; margin-top: 2px; }
 
-    .container { max-width: 1050px; margin: 20px auto; padding: 0 15px; }
+    .container { max-width: 1120px; margin: 20px auto; padding: 0 15px; }
     .hidden { display: none !important; }
 
     #toast {
@@ -72,28 +72,54 @@
       100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
     }
 
-    .client-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 22px; }
-    @media (max-width: 780px) { .client-grid { grid-template-columns: 1fr; } }
+    .client-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 22px; }
+    @media (max-width: 820px) { .client-grid { grid-template-columns: 1fr; } }
 
+    .category-section {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
     .category-title {
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       color: var(--primary-dark);
-      margin: 18px 0 10px;
-      padding-bottom: 5px;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
       border-bottom: 2px solid var(--primary-light);
     }
-    .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+    .products-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
     .product-card {
-      background: var(--card);
+      background: #fafaf9;
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      gap: 8px;
     }
-    .product-name { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
-    .product-desc { font-size: 0.82rem; color: var(--muted); margin-bottom: 10px; }
+    .product-card.out-of-stock { opacity: 0.55; }
+    .product-name { font-weight: 700; font-size: 0.96rem; display: flex; align-items: center; gap: 6px; }
+    .product-desc { font-size: 0.8rem; color: var(--muted); }
+    .stock-pill {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+      width: fit-content;
+    }
+    .stock-pill.empty { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
     .product-footer { display: flex; justify-content: space-between; align-items: center; }
     .price { font-weight: 700; color: var(--primary); }
     .qty-controls { display: flex; align-items: center; gap: 8px; }
@@ -101,7 +127,8 @@
       width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--primary);
       background: white; color: var(--primary); font-weight: bold; cursor: pointer; font-size: 1rem;
     }
-    .qty-btn:hover { background: var(--primary); color: white; }
+    .qty-btn:hover:not(:disabled) { background: var(--primary); color: white; }
+    .qty-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
     .cart-box {
       background: var(--card);
@@ -129,7 +156,6 @@
     .btn-primary { background: var(--primary); color: white; }
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-success { background: var(--success); color: white; }
-    .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
   </style>
 </head>
 <body>
@@ -147,7 +173,7 @@
   <div class="client-grid">
     <div>
       <h2>Nuestro Menú</h2>
-      <p style="color:var(--muted); font-size:0.9rem;">Elige cuántos panes, postres o bebidas deseas.</p>
+      <p style="color:var(--muted); font-size:0.9rem;">Elige tus productos según la categoría.</p>
       <div id="menuContainer"></div>
     </div>
 
@@ -181,6 +207,16 @@
         >
       </div>
       <div class="form-group">
+        <label>Cédula o NIT (para factura electrónica, opcional)</label>
+        <input
+          type="text"
+          id="clientDoc"
+          placeholder="Ej: 1020304050"
+          inputmode="numeric"
+          oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+        >
+      </div>
+      <div class="form-group">
         <label>¿Con qué vas a pagar? *</label>
         <select id="clientPayment">
           <option value="">Selecciona un método de pago</option>
@@ -206,30 +242,41 @@
 </div>
 
 <script>
-  // ================= CONFIGURACIÓN DE FIREBASE =================
   const FIREBASE_URL = 'https://mi-panaderia-ce121-default-rtdb.firebaseio.com/';
-  // =============================================================
-
   const CLEAN_DB_URL = FIREBASE_URL.trim().replace(/\/+$/, '');
 
   const PRODUCTS = [
-    { id: 1, category: '🥖 Panes Artesanales', name: 'Pan Francés', desc: 'Corteza crujiente recién salido del horno', price: 1500 },
-    { id: 2, category: '🥖 Panes Artesanales', name: 'Croissant de Mantequilla', desc: 'Hojaldre suave 100% mantequilla', price: 3500 },
-    { id: 3, category: '🥖 Panes Artesanales', name: 'Pandebono Tradicional', desc: 'Calientito con queso fresco', price: 2500 },
-    { id: 4, category: '🥖 Panes Artesanales', name: 'Pan de Chocolate', desc: 'Relleno de chocolate semiamargo', price: 4000 },
+    // 🍳 Desayunos
+    { id: 1, category: '🍳 Desayunos', icon: '🥚', name: 'Huevos Pericos con Arepa', desc: 'Con tomate, cebolla y café o chocolate', price: 11000 },
+    { id: 2, category: '🍳 Desayunos', icon: '🍲', name: 'Caldo de Costilla', desc: 'Caldo tradicional con pan o arepa', price: 12000 },
+    { id: 3, category: '🍳 Desayunos', icon: '🧀', name: 'Tamal Santafereño', desc: 'Acompañado de pan francés y chocolate', price: 14000 },
 
-    { id: 5, category: '🍰 Postres', name: 'Porción Tres Leches', desc: 'Bizcocho húmedo con crema suave', price: 6500 },
-    { id: 6, category: '🍰 Postres', name: 'Cheesecake Frutos Rojos', desc: 'Base de galleta y salsa artesanal', price: 7500 },
-    { id: 7, category: '🍰 Postres', name: 'Alfajor de Arequipe', desc: 'Con coco rallado en los bordes', price: 3000 },
+    // 🍰 Postres
+    { id: 4, category: '🍰 Postres', icon: '🍰', name: 'Porción Tres Leches', desc: 'Bizcocho húmedo con crema suave', price: 6500 },
+    { id: 5, category: '🍰 Postres', icon: '🍓', name: 'Cheesecake Frutos Rojos', desc: 'Base de galleta y salsa artesanal', price: 7500 },
+    { id: 6, category: '🍰 Postres', icon: '🍪', name: 'Alfajor de Arequipe', desc: 'Con coco rallado en los bordes', price: 3000 },
 
-    { id: 8, category: '☕ Bebidas', name: 'Café Capuchino', desc: 'Espresso con leche cremada', price: 4500 },
-    { id: 9, category: '☕ Bebidas', name: 'Chocolate Caliente', desc: 'Espumoso y tradicional', price: 4000 },
-    { id: 10, category: '☕ Bebidas', name: 'Jugo Natural de Naranja', desc: '100% exprimido al momento', price: 5000 }
+    // ☕ Bebidas Calientes
+    { id: 7, category: '☕ Bebidas Calientes', icon: '☕', name: 'Café Capuchino', desc: 'Espresso con leche cremada', price: 4500 },
+    { id: 8, category: '☕ Bebidas Calientes', icon: '🍫', name: 'Chocolate Caliente', desc: 'Espumoso y tradicional', price: 4000 },
+    { id: 9, category: '☕ Bebidas Calientes', icon: '🍵', name: 'Aromática de Frutas', desc: 'Infusión natural caliente', price: 2500 },
+
+    // 🥤 Bebidas Frías
+    { id: 10, category: '🥤 Bebidas Frías', icon: '🍊', name: 'Jugo Natural de Naranja', desc: '100% exprimido al momento', price: 5000 },
+    { id: 11, category: '🥤 Bebidas Frías', icon: '🧊', name: 'Café Helado', desc: 'Espresso frío con leche y hielo', price: 5500 },
+    { id: 12, category: '🥤 Bebidas Frías', icon: '🍋', name: 'Limonada Natural', desc: 'Refrescante con hielo', price: 3500 },
+
+    // 🥖 Panes
+    { id: 13, category: '🥖 Panes', icon: '🥖', name: 'Pan Francés', desc: 'Corteza crujiente recién salido del horno', price: 1500 },
+    { id: 14, category: '🥖 Panes', icon: '🥐', name: 'Croissant de Mantequilla', desc: 'Hojaldre suave 100% mantequilla', price: 3500 },
+    { id: 15, category: '🥖 Panes', icon: '🫓', name: 'Pandebono Tradicional', desc: 'Calientito con queso fresco', price: 2500 },
+    { id: 16, category: '🥖 Panes', icon: '🍞', name: 'Pan de Chocolate', desc: 'Relleno de chocolate semiamargo', price: 4000 }
   ];
 
   const MY_ORDER_KEY = 'panaderia_mi_pedido_id';
 
   let cart = {};
+  let stockMap = {};
   let knownOrderStatus = '';
   let isPickupFormOpen = false;
   let draftPickupTime = '';
@@ -245,16 +292,16 @@
       .replace(/'/g, '&#39;');
   }
 
-  function startSyncLoop() {
-    if (syncIntervalId) return;
-    syncIntervalId = setInterval(syncClientOrder, 2500);
+  function getStock(productId) {
+    return stockMap[productId] !== undefined ? Number(stockMap[productId]) : 10;
   }
 
-  function stopSyncLoop() {
-    if (syncIntervalId) {
-      clearInterval(syncIntervalId);
-      syncIntervalId = null;
-    }
+  function startSyncLoop() {
+    if (syncIntervalId) return;
+    syncIntervalId = setInterval(() => {
+      syncClientOrder();
+      syncInventory();
+    }, 3000);
   }
 
   function playReadyBell() {
@@ -283,39 +330,63 @@
   }
 
   function formatMoney(num) {
-    return '$' + num.toLocaleString('es-CO');
+    return '$' + Number(num || 0).toLocaleString('es-CO');
+  }
+
+  async function syncInventory() {
+    try {
+      const res = await fetch(`${CLEAN_DB_URL}/inventario.json`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data) {
+        stockMap = data;
+        renderMenu();
+      }
+    } catch (e) {}
   }
 
   function renderMenu() {
     const container = document.getElementById('menuContainer');
     const categories = [...new Set(PRODUCTS.map(p => p.category))];
     container.innerHTML = categories.map(cat => `
-      <h3 class="category-title">${escapeHtml(cat)}</h3>
-      <div class="products-grid">
-        ${PRODUCTS.filter(p => p.category === cat).map(p => `
-          <div class="product-card">
-            <div>
-              <div class="product-name">${escapeHtml(p.name)}</div>
-              <div class="product-desc">${escapeHtml(p.desc)}</div>
-            </div>
-            <div class="product-footer">
-              <span class="price">${formatMoney(p.price)}</span>
-              <div class="qty-controls">
-                <button class="qty-btn" onclick="updateQty(${p.id}, -1)">-</button>
-                <span id="qty-${p.id}" style="font-weight:700; min-width:16px; text-align:center;">0</span>
-                <button class="qty-btn" onclick="updateQty(${p.id}, 1)">+</button>
+      <div class="category-section">
+        <h3 class="category-title">${escapeHtml(cat)}</h3>
+        <div class="products-grid">
+          ${PRODUCTS.filter(p => p.category === cat).map(p => {
+            const avail = getStock(p.id);
+            const currentQty = cart[p.id] || 0;
+            const outOfStock = avail <= 0;
+            return `
+              <div class="product-card ${outOfStock ? 'out-of-stock' : ''}">
+                <div>
+                  <div class="product-name"><span>${p.icon}</span> ${escapeHtml(p.name)}</div>
+                  <div class="product-desc">${escapeHtml(p.desc)}</div>
+                </div>
+                <span class="stock-pill ${outOfStock ? 'empty' : ''}">
+                  ${outOfStock ? 'Agotado' : `Disponibles: ${avail}`}
+                </span>
+                <div class="product-footer">
+                  <span class="price">${formatMoney(p.price)}</span>
+                  <div class="qty-controls">
+                    <button class="qty-btn" onclick="updateQty(${p.id}, -1)" ${currentQty <= 0 ? 'disabled' : ''}>-</button>
+                    <span id="qty-${p.id}" style="font-weight:700; min-width:16px; text-align:center;">${currentQty}</span>
+                    <button class="qty-btn" onclick="updateQty(${p.id}, 1)" ${currentQty >= avail || outOfStock ? 'disabled' : ''}>+</button>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        `).join('')}
+            `;
+          }).join('')}
+        </div>
       </div>
     `).join('');
   }
 
   function updateQty(id, delta) {
-    cart[id] = Math.max(0, (cart[id] || 0) + delta);
-    if (cart[id] === 0) delete cart[id];
-    document.getElementById(`qty-${id}`).textContent = cart[id] || 0;
+    const avail = getStock(id);
+    const next = Math.max(0, Math.min(avail, (cart[id] || 0) + delta));
+    if (next === 0) delete cart[id];
+    else cart[id] = next;
+    renderMenu();
     renderCart();
   }
 
@@ -341,10 +412,11 @@
     const ids = Object.keys(cart);
     const name = document.getElementById('clientName').value.trim();
     const phone = document.getElementById('clientPhone').value.trim();
+    const clientDoc = document.getElementById('clientDoc').value.trim();
     const paymentMethod = document.getElementById('clientPayment').value;
     const note = document.getElementById('clientNote').value.trim();
 
-    if (ids.length === 0) return alert('Por favor selecciona al menos un pan, postre o bebida.');
+    if (ids.length === 0) return alert('Por favor selecciona al menos un producto.');
     if (!name || !phone) return alert('Por favor escribe tu nombre y teléfono.');
     if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(name)) return alert('El nombre solo debe contener letras.');
     if (!/^[0-9]+$/.test(phone)) return alert('El teléfono solo debe contener números.');
@@ -358,14 +430,16 @@
     const items = ids.map(id => {
       const p = PRODUCTS.find(x => x.id == id);
       total += p.price * cart[id];
-      return { name: p.name, qty: cart[id], price: p.price };
+      return { id: p.id, name: p.name, qty: cart[id], price: p.price };
     });
 
     const newOrder = {
       id: Date.now(),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      date: new Date().toLocaleDateString('es-CO'),
       name,
       phone,
+      clientDoc: clientDoc || '222222222222', // Consumidor Final DIAN si no ingresa cédula
       paymentMethod,
       note,
       items,
@@ -391,7 +465,7 @@
       lastRenderedClientHtml = '';
 
       cart = {};
-      PRODUCTS.forEach(p => document.getElementById(`qty-${p.id}`).textContent = 0);
+      renderMenu();
       renderCart();
       document.getElementById('clientNote').value = '';
       document.getElementById('clientPayment').value = '';
@@ -411,7 +485,6 @@
     const box = document.getElementById('clientLiveBox');
     if (!myId) {
       box.classList.add('hidden');
-      stopSyncLoop();
       return;
     }
 
@@ -446,7 +519,7 @@
           <strong>⏳ Tu pedido (#${String(order.id).slice(-4)}) está en preparación</strong>
           <p style="margin-top:6px; font-size:0.92rem;"><b>Detalle:</b> ${resumenItems} — <b>Total: ${formatMoney(order.total)}</b></p>
           <p style="margin-top:4px; font-size:0.9rem;"><b>Método de pago:</b> ${safePayment}</p>
-          <p style="margin-top:5px; color:var(--muted); font-size:0.9rem;">Hola <b>${safeName}</b>, estamos horneando tu orden. Te avisaremos aquí mismo en cuanto esté lista.</p>
+          <p style="margin-top:5px; color:var(--muted); font-size:0.9rem;">Hola <b>${safeName}</b>, estamos preparando tu orden. Te avisaremos aquí mismo en cuanto esté lista.</p>
         `;
       } else if (order.status === 'listo') {
         let choiceHtml = '';
@@ -498,7 +571,6 @@
           ${choiceHtml}
         `;
       } else {
-        stopSyncLoop();
         localStorage.removeItem(MY_ORDER_KEY);
         lastRenderedClientHtml = '';
         box.innerHTML = '';
@@ -510,9 +582,7 @@
         box.innerHTML = html;
         lastRenderedClientHtml = html;
       }
-    } catch (e) {
-      console.error('Error sincronizando pedido:', e);
-    }
+    } catch (e) {}
   }
 
   function openPickupBox() {
@@ -553,6 +623,7 @@
   }
 
   renderMenu();
+  syncInventory();
   syncClientOrder();
   startSyncLoop();
 </script>
