@@ -198,16 +198,6 @@
       </div>
 
       <div class="form-group">
-        <label>¿Con qué vas a pagar? *</label>
-        <select id="clientPayment">
-          <option value="">Selecciona un método de pago</option>
-          <option value="Efectivo">Efectivo</option>
-          <option value="Nequi">Nequi</option>
-          <option value="Tarjeta">Tarjeta</option>
-        </select>
-      </div>
-
-      <div class="form-group">
         <label>Modalidad del pedido *</label>
         <select id="orderMode" onchange="toggleOrderMode()">
           <option value="">Selecciona una opción</option>
@@ -438,14 +428,12 @@
   async function submitOrder() {
     const ids = Object.keys(cart);
     const phone = document.getElementById('clientPhone').value.trim();
-    const paymentMethod = document.getElementById('clientPayment').value;
     const mode = document.getElementById('orderMode').value;
     const tableNum = document.getElementById('clientTable').value.trim();
     const pickupTime = document.getElementById('pickupTime').value;
 
     if (ids.length === 0) return alert('Por favor selecciona al menos un producto.');
     if (!phone || !/^[0-9]+$/.test(phone)) return alert('Por favor ingresa un número de WhatsApp válido (solo números).');
-    if (!paymentMethod) return alert('Por favor selecciona con qué vas a pagar.');
     if (!mode) return alert('Por favor selecciona si es en mesa o para recoger.');
     if (mode === 'en_mesa' && !tableNum) return alert('Por favor ingresa el número de mesa.');
     if (mode === 'recoger' && !pickupTime) return alert('Por favor selecciona en cuánto tiempo vienes a recogerlo.');
@@ -468,7 +456,7 @@
       name: 'Cliente',
       phone,
       clientDoc: '222222222222',
-      paymentMethod,
+      paymentMethod: 'Por definir',
       note: mode === 'en_mesa' ? tableNum : '',
       items,
       total,
@@ -494,7 +482,6 @@
       cart = {};
       renderMenu();
       renderCart();
-      document.getElementById('clientPayment').value = '';
       document.getElementById('orderMode').value = '';
       toggleOrderMode();
       showToast('Tu pedido fue enviado a la panadería.');
@@ -536,7 +523,6 @@
       box.classList.remove('hidden');
       box.classList.toggle('ready', order.status === 'listo');
 
-      const safePayment = escapeHtml(order.paymentMethod || 'No especificado');
       const modalidadTexto = order.deliveryChoice === 'en_mesa'
         ? `Mesa ${escapeHtml(order.note)}`
         : `Para recoger (${escapeHtml(order.address)})`;
@@ -549,13 +535,13 @@
         html = `
           <strong>Tu pedido (#${String(order.id).slice(-4)}) está en preparación</strong>
           <p style="margin-top:6px; font-size:0.92rem;"><b>Detalle:</b> ${resumenItems} — <b>Total: ${formatMoney(order.total)}</b></p>
-          <p style="margin-top:4px; font-size:0.9rem;"><b>Modalidad:</b> ${modalidadTexto} | <b>Pago:</b> ${safePayment}</p>
+          <p style="margin-top:4px; font-size:0.9rem;"><b>Modalidad:</b> ${modalidadTexto}</p>
         `;
       } else if (order.status === 'listo') {
         html = `
           <h3 style="color:#b45309;">Tu pedido (#${String(order.id).slice(-4)}) ya está LISTO</h3>
           <p style="margin-top:4px;"><b>Detalle:</b> ${resumenItems} — <b>Total: ${formatMoney(order.total)}</b></p>
-          <p style="margin-top:4px; font-size:0.9rem;"><b>Modalidad:</b> ${modalidadTexto} | <b>Pago:</b> ${safePayment}</p>
+          <p style="margin-top:4px; font-size:0.9rem;"><b>Modalidad:</b> ${modalidadTexto}</p>
         `;
       }
 

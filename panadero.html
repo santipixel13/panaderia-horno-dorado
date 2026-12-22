@@ -456,7 +456,7 @@
       <div class="toolbar">
         <div>
           <h2>Caja - Pedidos por Cobrar y Entregar</h2>
-          <small style="color:var(--muted);">Al marcar como Cobrado / Entregado se suma a ganancias y se descuenta del inventario.</small>
+          <small style="color:var(--muted);">Selecciona el metodo de pago en cada pedido antes de marcarlo como Cobrado / Entregado.</small>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-excel" onclick="exportToExcel()">Descargar Excel (.csv)</button>
@@ -600,9 +600,9 @@
             <input type="text" id="waitressTable" placeholder="Ej: 5" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
           </div>
           <div class="form-group">
-            <label>Metodo de pago *</label>
+            <label>Metodo de pago (opcional)</label>
             <select id="waitressPayment">
-              <option value="">Selecciona metodo</option>
+              <option value="">Por definir en Caja</option>
               <option value="Efectivo">Efectivo</option>
               <option value="Nequi">Nequi</option>
               <option value="Tarjeta">Tarjeta</option>
@@ -637,6 +637,7 @@
   const MARGEN_GANANCIA = 0.40;
   const IMPOCONSUMO_PCT = 0.08;
   const SESSION_KEY = 'panaderia_sesion_usuario';
+  const VALID_PAYMENTS = ['Efectivo', 'Nequi', 'Tarjeta'];
 
   const PRODUCTS = [
     { id: 1, category: 'Desayunos', name: 'Huevos Pericos con Arepa', price: 11000 },
@@ -687,6 +688,7 @@
   let cachedOrdersList = [];
   let cachedSalesList = [];
   let knownOrders = {};
+  let selectedPaymentDrafts = {};
   let isFirstLoad = true;
   let adminCart = {};
   let waitressCart = {};
@@ -919,7 +921,7 @@
     const ids = Object.keys(cartObj);
     if (ids.length === 0) return alert('Selecciona al menos un producto.');
 
-    let phone = '', paymentMethod = '', mode = 'en_mesa', tableNum = '', pickupTime = '';
+    let phone = '', paymentMethod = 'Por definir', mode = 'en_mesa', tableNum = '', pickupTime = '';
 
     if (target === 'admin') {
       phone = document.getElementById('adminOrderPhone').value.trim();
@@ -933,10 +935,9 @@
       if (mode === 'recoger' && !pickupTime) return alert('Selecciona el tiempo de recogida.');
     } else {
       tableNum = document.getElementById('waitressTable').value.trim();
-      paymentMethod = document.getElementById('waitressPayment').value;
+      paymentMethod = document.getElementById('waitressPayment').value || 'Por definir';
       phone = document.getElementById('waitressPhone').value.trim();
       if (!tableNum) return alert('Ingresa el numero de mesa.');
-      if (!paymentMethod) return alert('Selecciona el metodo de pago.');
     }
 
     let total = 0;
@@ -1068,10 +1069,25 @@ ${itemsTexto}
 Subtotal (Base): ${formatMoney(base)}
 Impoconsumo (8%): ${formatMoney(impuesto)}
 TOTAL A PAGAR: ${formatMoney(total)}
-Metodo de pago: ${order.paymentMethod || 'No especificado'}
+Metodo de pago: ${order.paymentMethod || 'Por definir'}
 ------------------------------
 Nota: Comprobante digital informativo.`
     );
+  }
+
+  async function updateOrderPayment(orderId, method) {
+    selectedPaymentDrafts[orderId] = method;
+    const target = cachedOrdersList.find(o => o.id == orderId);
+    if (target) target.paymentMethod = method || 'Por definir';
+
+    try {
+      await fetch(`${CLEAN_DB_URL}/pedidos/${orderId}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentMethod: method || 'Por definir' })
+      });
+      renderBakerOrders(cachedOrdersList);
+    } catch (e) {}
   }
 
   function renderBakerOrders(orders) {
@@ -1086,7 +1102,10 @@ Nota: Comprobante digital informativo.`
 
     container.innerHTML = orders.map(o => {
       const safePhone = escapeHtml(o.phone);
-      const safePayment = escapeHtml(o.paymentMethod || 'No especificado');
+      const selectedPay = selectedPaymentDrafts[o.id] !== undefined
+        ? selectedPaymentDrafts[o.id]
+        : (VALID_PAYMENTS.includes(o.paymentMethod) ? o.paymentMethod : '');
+      const safePayment = escapeHtml(selectedPay || 'Por definir');
       const safeNote = escapeHtml(o.note);
       const safeAddress = escapeHtml(o.address);
       const safeTime = escapeHtml(o.time);
@@ -1104,7 +1123,7 @@ Nota: Comprobante digital informativo.`
         modeBanner = `<div class="choice-banner"><b>Consumo en mesa:</b> Mesa ${safeNote || safeAddress}</div>`;
       }
 
-      const waInvoice = buildInvoiceMessage(o);
+      const waInvoice = buildInvoiceMessage({ ...o, paymentMethod: selectedPay || 'Por definir' });
       const waPhone = formatWhatsappPhone(o.phone);
       const hasPhone = waPhone.length >= 10;
 
@@ -1126,6 +1145,17 @@ Nota: Comprobante digital informativo.`
             </div>
           </div>
           ${modeBanner}
+          ${o.status !== 'entregado' ? `
+            <div class="form-group" style="margin-top:10px;">
+              <label>Metodo de pago para cobrar *</label>
+              <select onchange="updateOrderPayment(${o.id}, this.value)">
+                <option value="" ${selectedPay === '' ? 'selected' : ''}>Seleccionar metodo de pago...</option>
+                <option value="Efectivo" ${selectedPay === 'Efectivo' ? 'selected' : ''}>Efectivo</option>
+                <option value="Nequi" ${selectedPay === 'Nequi' ? 'selected' : ''}>Nequi</option>
+                <option value="Tarjeta" ${selectedPay === 'Tarjeta' ? 'selected' : ''}>Tarjeta</option>
+              </select>
+            </div>
+          ` : ''}
           ${o.status === 'pendiente' ? `
             <button class="btn btn-success btn-block" onclick="changeOrderStatus(${o.id}, 'listo')">Avisar: Pedido Listo</button>
           ` : ''}
@@ -1157,7 +1187,7 @@ Nota: Comprobante digital informativo.`
 
     container.innerHTML = orders.map(o => {
       const safePhone = escapeHtml(o.phone);
-      const safePayment = escapeHtml(o.paymentMethod || 'No especificado');
+      const safePayment = escapeHtml(o.paymentMethod || 'Por definir');
       const safeNote = escapeHtml(o.note);
       const safeAddress = escapeHtml(o.address);
       const safeTime = escapeHtml(o.time);
@@ -1208,7 +1238,7 @@ Nota: Comprobante digital informativo.`
       time: order.time || '',
       clientName: order.createdBy || 'Cliente',
       phone: order.phone || '',
-      paymentMethod: order.paymentMethod || 'No especificado',
+      paymentMethod: order.paymentMethod || 'Efectivo',
       itemsSummary: (order.items || []).map(i => `${i.qty}x ${i.name}`).join(' | '),
       total,
       cost: total - profit,
@@ -1238,20 +1268,31 @@ Nota: Comprobante digital informativo.`
   }
 
   async function changeOrderStatus(orderId, newStatus) {
+    const order = cachedOrdersList.find(o => o.id == orderId);
+    let patchBody = { status: newStatus };
+
+    if (newStatus === 'entregado' && order) {
+      const finalPayment = selectedPaymentDrafts[orderId] || order.paymentMethod;
+      if (!VALID_PAYMENTS.includes(finalPayment)) {
+        return alert('Selecciona el metodo de pago (Efectivo, Nequi o Tarjeta) antes de marcar como cobrado.');
+      }
+      patchBody.paymentMethod = finalPayment;
+    }
+
     try {
       const res = await fetch(`${CLEAN_DB_URL}/pedidos/${orderId}.json`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
+        body: JSON.stringify(patchBody)
       });
       if (!res.ok) throw new Error('Error');
-      if (newStatus === 'entregado') {
-        const order = cachedOrdersList.find(o => o.id == orderId);
-        if (order) {
-          await recordSale(order);
-          await discountStock(order);
-          showToast(`Cobro registrado: ${formatMoney(order.total)} (${order.paymentMethod})`);
-        }
+
+      if (newStatus === 'entregado' && order) {
+        const finalOrder = { ...order, paymentMethod: patchBody.paymentMethod };
+        await recordSale(finalOrder);
+        await discountStock(finalOrder);
+        delete selectedPaymentDrafts[orderId];
+        showToast(`Cobro registrado: ${formatMoney(finalOrder.total)} (${finalOrder.paymentMethod})`);
       }
       syncAll();
     } catch (e) {
