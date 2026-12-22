@@ -573,39 +573,60 @@
     <div class="logo">Panel Mesera - El Horno Dorado</div>
     <div class="header-right">
       <span id="waitressUserLabel">Mesera</span>
+      <span>Pendientes: <span class="badge" id="waitressPendingBadge">0</span></span>
       <button class="btn btn-outline" style="padding:6px 12px;" onclick="logout()">Cerrar sesion</button>
     </div>
   </header>
 
+  <nav class="nav-bar">
+    <button class="nav-btn active" id="wnav-pedido" onclick="showWaitressTab('pedido')">Tomar Pedido</button>
+    <button class="nav-btn" id="wnav-pedidos" onclick="showWaitressTab('pedidos')">Pedidos de Usuarios</button>
+  </nav>
+
   <div class="container">
-    <div class="pos-grid">
-      <div id="waitressMenuContainer"></div>
-      <div class="cart-box">
-        <h3>Pedido de Mesa</h3>
-        <div id="waitressCartItems" style="margin-top:10px; color:var(--muted); font-size:0.9rem;">Sin productos seleccionados.</div>
-        <div style="display:flex; justify-content:space-between; font-weight:700; font-size:1.1rem; margin-top:12px;">
-          <span>Total:</span>
-          <span id="waitressCartTotal">$0</span>
+    <!-- TAB MESERA 1: TOMAR PEDIDO -->
+    <div id="wtab-pedido">
+      <div class="pos-grid">
+        <div id="waitressMenuContainer"></div>
+        <div class="cart-box">
+          <h3>Pedido de Mesa</h3>
+          <div id="waitressCartItems" style="margin-top:10px; color:var(--muted); font-size:0.9rem;">Sin productos seleccionados.</div>
+          <div style="display:flex; justify-content:space-between; font-weight:700; font-size:1.1rem; margin-top:12px;">
+            <span>Total:</span>
+            <span id="waitressCartTotal">$0</span>
+          </div>
+          <div class="form-group">
+            <label>Numero de mesa *</label>
+            <input type="text" id="waitressTable" placeholder="Ej: 5" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+          </div>
+          <div class="form-group">
+            <label>Metodo de pago *</label>
+            <select id="waitressPayment">
+              <option value="">Selecciona metodo</option>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Nequi">Nequi</option>
+              <option value="Tarjeta">Tarjeta</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>WhatsApp del cliente (opcional)</label>
+            <input type="tel" id="waitressPhone" placeholder="Ej: 3001234567" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+          </div>
+          <button class="btn btn-primary btn-block" onclick="submitInternalOrder('mesera')">Enviar Pedido a Caja</button>
         </div>
-        <div class="form-group">
-          <label>Numero de mesa *</label>
-          <input type="text" id="waitressTable" placeholder="Ej: 5" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-        </div>
-        <div class="form-group">
-          <label>Metodo de pago *</label>
-          <select id="waitressPayment">
-            <option value="">Selecciona metodo</option>
-            <option value="Efectivo">Efectivo</option>
-            <option value="Nequi">Nequi</option>
-            <option value="Tarjeta">Tarjeta</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>WhatsApp del cliente (opcional)</label>
-          <input type="tel" id="waitressPhone" placeholder="Ej: 3001234567" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-        </div>
-        <button class="btn btn-primary btn-block" onclick="submitInternalOrder('mesera')">Enviar Pedido a Caja</button>
       </div>
+    </div>
+
+    <!-- TAB MESERA 2: VER PEDIDOS DE USUARIOS -->
+    <div id="wtab-pedidos" class="hidden">
+      <div class="toolbar">
+        <div>
+          <h2>Pedidos de Usuarios (En Vivo)</h2>
+          <small style="color:var(--muted);">Aqui ves los pedidos realizados por clientes y mesas.</small>
+        </div>
+        <button class="btn btn-outline" onclick="playBell()">Probar Timbre</button>
+      </div>
+      <div id="waitressOrdersContainer" class="orders-list"></div>
     </div>
   </div>
 </div>
@@ -782,6 +803,7 @@
       document.getElementById('adminView').classList.add('hidden');
       document.getElementById('waitressView').classList.remove('hidden');
       document.getElementById('waitressUserLabel').textContent = 'Mesera: ' + currentUser.name;
+      showWaitressTab('pedido');
     }
 
     isFirstLoad = true;
@@ -804,6 +826,15 @@
       fillConfigForm();
       renderUsersList();
     }
+  }
+
+  function showWaitressTab(tabName) {
+    ['pedido', 'pedidos'].forEach(t => {
+      document.getElementById(`wtab-${t}`).classList.toggle('hidden', t !== tabName);
+      document.getElementById(`wnav-${t}`).classList.toggle('active', t === tabName);
+    });
+    if (tabName === 'pedido') renderPosMenu('mesera');
+    if (tabName === 'pedidos') renderWaitressOrders(cachedOrdersList);
   }
 
   // ================= POS (PEDIDO ADMIN Y MESERA) =================
@@ -1106,6 +1137,62 @@ Nota: Comprobante digital informativo.`
           ${o.status !== 'entregado' ? `
             <button class="btn btn-outline btn-block" onclick="changeOrderStatus(${o.id}, 'entregado')">Marcar como Cobrado / Entregado</button>
           ` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderWaitressOrders(orders) {
+    const pendingCount = orders.filter(o => o.status === 'pendiente').length;
+    const badge = document.getElementById('waitressPendingBadge');
+    if (badge) badge.textContent = pendingCount;
+
+    const container = document.getElementById('waitressOrdersContainer');
+    if (!container) return;
+
+    if (orders.length === 0) {
+      container.innerHTML = '<p style="color:var(--muted);">No hay pedidos registrados en este momento.</p>';
+      return;
+    }
+
+    container.innerHTML = orders.map(o => {
+      const safePhone = escapeHtml(o.phone);
+      const safePayment = escapeHtml(o.paymentMethod || 'No especificado');
+      const safeNote = escapeHtml(o.note);
+      const safeAddress = escapeHtml(o.address);
+      const safeTime = escapeHtml(o.time);
+      const safeStatus = escapeHtml(o.status);
+      const safeCreated = escapeHtml(o.createdBy || 'Cliente');
+
+      const itemsHtml = (o.items || [])
+        .map(i => `<div>- <b>${Number(i.qty) || 0}x</b> ${escapeHtml(i.name)}</div>`)
+        .join('');
+
+      let modeBanner = '';
+      if (o.deliveryChoice === 'recoger') {
+        modeBanner = `<div class="choice-banner"><b>Para recoger:</b> ${safeAddress}</div>`;
+      } else if (o.deliveryChoice === 'en_mesa' || o.note) {
+        modeBanner = `<div class="choice-banner"><b>Consumo en mesa:</b> Mesa ${safeNote || safeAddress}</div>`;
+      }
+
+      return `
+        <div class="order-card status-${safeStatus}">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong>Pedido #${String(o.id).slice(-4)} - ${safeTime}</strong>
+            <span class="status-pill pill-${safeStatus}">${safeStatus.toUpperCase()}</span>
+          </div>
+          <div style="margin-bottom:8px; font-size:0.9rem;">
+            <div><b>Origen:</b> ${safeCreated}</div>
+            <div><b>WhatsApp:</b> ${safePhone}</div>
+            <div><b>Pago:</b> ${safePayment}</div>
+          </div>
+          <div style="background:#fafaf9; padding:8px; border-radius:8px; font-size:0.9rem; margin-bottom:8px;">
+            ${itemsHtml}
+            <div style="margin-top:6px; border-top:1px solid #e7e5e4; padding-top:4px; font-weight:700;">
+              Total: ${formatMoney(o.total)}
+            </div>
+          </div>
+          ${modeBanner}
         </div>
       `;
     }).join('');
@@ -1442,8 +1529,6 @@ Nota: Comprobante digital informativo.`
 
       if (currentUser.role === 'mesera') {
         renderPosMenu('mesera');
-        isFirstLoad = false;
-        return;
       }
 
       if (ordersRes.ok) {
@@ -1463,10 +1548,15 @@ Nota: Comprobante digital informativo.`
         knownOrders = {};
         orders.forEach(o => { knownOrders[o.id] = o.status; });
         isFirstLoad = false;
-        renderBakerOrders(orders);
+
+        if (currentUser.role === 'mesera') {
+          renderWaitressOrders(orders);
+        } else {
+          renderBakerOrders(orders);
+        }
       }
 
-      if (salesRes.ok) {
+      if (currentUser.role === 'admin' && salesRes.ok) {
         const salesData = await salesRes.json();
         const sales = salesData ? Object.values(salesData).sort((a, b) => b.id - a.id) : [];
         cachedSalesList = sales;
