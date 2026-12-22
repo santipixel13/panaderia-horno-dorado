@@ -112,6 +112,58 @@
     }
     #toast.show { transform: translateY(0); }
 
+    /* MODAL DE ALERTA DE INSUMOS EN LA MITAD DE LA PANTALLA */
+    .alert-modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(15, 23, 42, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      padding: 16px;
+    }
+    .alert-modal-box {
+      background: #ffffff;
+      border-top: 6px solid #b91c1c;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 520px;
+      padding: 22px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+    .alert-modal-box h2 {
+      color: #b91c1c;
+      font-size: 1.2rem;
+      margin-bottom: 8px;
+    }
+    .alert-supply-list {
+      max-height: 260px;
+      overflow-y: auto;
+      margin: 12px 0;
+      border-top: 1px solid #e7e5e4;
+      border-bottom: 1px solid #e7e5e4;
+      padding: 10px 0;
+    }
+    .alert-supply-item {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+    .alert-supply-item:last-child { margin-bottom: 0; }
+    .alert-modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+
     /* FORM ELEMENTS & BUTTONS */
     .form-group { margin-top: 12px; }
     .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
@@ -272,7 +324,7 @@
     .panel-box h3 { font-size: 1.05rem; margin-bottom: 12px; color: var(--dark); }
     .inv-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
       gap: 10px;
       margin-bottom: 14px;
     }
@@ -286,17 +338,33 @@
       align-items: center;
       gap: 10px;
     }
+    .inv-item.low-stock {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
     .inv-input {
-      width: 75px;
+      width: 68px;
       padding: 6px;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       text-align: center;
       font-weight: 700;
     }
+    .inv-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mini-label {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 2px;
+    }
     .inline-form {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 10px;
       align-items: end;
       margin-top: 10px;
@@ -318,6 +386,21 @@
 <body>
 
 <div id="toast">Aviso del sistema</div>
+
+<!-- ALERTA CENTRADA DE INSUMOS BAJOS (SOLO ADMINISTRADOR) -->
+<div id="lowSupplyModal" class="alert-modal-overlay hidden">
+  <div class="alert-modal-box">
+    <h2>Alerta: El insumo se esta acabando</h2>
+    <p style="font-size:0.9rem; color:var(--muted);">
+      Los siguientes insumos alcanzaron su nivel minimo y afectan productos del menu:
+    </p>
+    <div id="lowSupplyList" class="alert-supply-list"></div>
+    <div class="alert-modal-actions">
+      <button class="btn btn-outline" onclick="closeLowSupplyModal()">Cerrar alerta</button>
+      <button class="btn btn-danger" onclick="goToSupplyInventory()">Ir a Inventario</button>
+    </div>
+  </div>
+</div>
 
 <!-- PANTALLA DE INGRESO -->
 <div id="loginScreen" class="login-wrapper">
@@ -456,7 +539,7 @@
       <div class="toolbar">
         <div>
           <h2>Caja - Pedidos por Cobrar y Entregar</h2>
-          <small style="color:var(--muted);">Selecciona el metodo de pago en cada pedido antes de marcarlo como Cobrado / Entregado.</small>
+          <small style="color:var(--muted);">Al cobrar se descuenta inventario de productos e insumos y se verifica alerta de agotamiento.</small>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-excel" onclick="exportToExcel()">Descargar Excel (.csv)</button>
@@ -477,7 +560,10 @@
       </div>
 
       <div class="panel-box">
-        <h3>Inventario de Insumos (Materia Prima)</h3>
+        <h3>Inventario de Insumos (Materia Prima vinculada al Menu)</h3>
+        <p style="font-size:0.84rem; color:var(--muted); margin-bottom:12px;">
+          Cuando la cantidad actual sea menor o igual al minimo, aparecera la alerta en la mitad de la pantalla.
+        </p>
         <div id="supplyInventoryGrid" class="inv-grid"></div>
         <button class="btn btn-dark" onclick="saveSupplyInventory()">Guardar Insumos</button>
 
@@ -489,8 +575,12 @@
             <input type="text" id="newSupplyName" placeholder="Ej: Levadura">
           </div>
           <div>
-            <label style="font-size:0.82rem; font-weight:600;">Cantidad</label>
-            <input type="number" min="0" id="newSupplyQty" placeholder="Ej: 5">
+            <label style="font-size:0.82rem; font-weight:600;">Cantidad actual</label>
+            <input type="number" min="0" step="0.5" id="newSupplyQty" placeholder="Ej: 5">
+          </div>
+          <div>
+            <label style="font-size:0.82rem; font-weight:600;">Minimo de alerta</label>
+            <input type="number" min="0" step="0.5" id="newSupplyMin" placeholder="Ej: 2">
           </div>
           <div>
             <label style="font-size:0.82rem; font-weight:600;">Unidad</label>
@@ -659,14 +749,39 @@
   ];
 
   const DEFAULT_SUPPLIES = {
-    leche: { name: 'Leche', qty: 20, unit: 'litros' },
-    huevos: { name: 'Huevos', qty: 60, unit: 'unidades' },
-    fresas: { name: 'Fresas', qty: 5, unit: 'kg' },
-    harina: { name: 'Harina de trigo', qty: 25, unit: 'kg' },
-    mantequilla: { name: 'Mantequilla', qty: 10, unit: 'kg' },
-    queso: { name: 'Queso fresco', qty: 8, unit: 'kg' },
-    cafe: { name: 'Cafe molido', qty: 4, unit: 'kg' },
-    azucar: { name: 'Azucar', qty: 15, unit: 'kg' }
+    leche: { name: 'Leche', qty: 20, minQty: 4, unit: 'litros' },
+    huevos: { name: 'Huevos', qty: 60, minQty: 12, unit: 'unidades' },
+    fresas: { name: 'Fresas', qty: 5, minQty: 1, unit: 'kg' },
+    harina: { name: 'Harina de trigo', qty: 25, minQty: 5, unit: 'kg' },
+    mantequilla: { name: 'Mantequilla', qty: 10, minQty: 2, unit: 'kg' },
+    queso: { name: 'Queso fresco', qty: 8, minQty: 2, unit: 'kg' },
+    cafe: { name: 'Cafe molido', qty: 4, minQty: 1, unit: 'kg' },
+    azucar: { name: 'Azucar', qty: 15, minQty: 3, unit: 'kg' },
+    chocolate: { name: 'Chocolate', qty: 5, minQty: 1, unit: 'kg' },
+    naranja: { name: 'Naranjas', qty: 30, minQty: 8, unit: 'unidades' },
+    limon: { name: 'Limones', qty: 30, minQty: 8, unit: 'unidades' },
+    arequipe: { name: 'Arequipe', qty: 5, minQty: 1, unit: 'kg' },
+    costilla: { name: 'Costilla de res', qty: 8, minQty: 2, unit: 'kg' }
+  };
+
+  // Consumo estimado de insumos por cada unidad vendida del menu (por ID de producto)
+  const PRODUCT_RECIPES = {
+    1: { huevos: 2, mantequilla: 0.02 },
+    2: { costilla: 0.25 },
+    3: { harina: 0.15, costilla: 0.15 },
+    4: { leche: 0.2, harina: 0.1, azucar: 0.08, huevos: 1 },
+    5: { fresas: 0.1, queso: 0.1, azucar: 0.05 },
+    6: { harina: 0.08, arequipe: 0.06, mantequilla: 0.03 },
+    7: { cafe: 0.02, leche: 0.15 },
+    8: { chocolate: 0.04, leche: 0.2 },
+    9: { fresas: 0.05, azucar: 0.02 },
+    10: { naranja: 3 },
+    11: { cafe: 0.02, leche: 0.15, azucar: 0.02 },
+    12: { limon: 2, azucar: 0.03 },
+    13: { harina: 0.1, mantequilla: 0.01 },
+    14: { harina: 0.1, mantequilla: 0.05, huevos: 1 },
+    15: { queso: 0.08, harina: 0.05, huevos: 1 },
+    16: { harina: 0.1, chocolate: 0.05, mantequilla: 0.03 }
   };
 
   const DEFAULT_CONFIG = {
@@ -690,6 +805,7 @@
   let knownOrders = {};
   let selectedPaymentDrafts = {};
   let isFirstLoad = true;
+  let lastLowSupplySignature = '';
   let adminCart = {};
   let waitressCart = {};
   let syncTimer = null;
@@ -785,6 +901,8 @@
   function logout() {
     localStorage.removeItem(SESSION_KEY);
     currentUser = null;
+    lastLowSupplySignature = '';
+    closeLowSupplyModal();
     if (syncTimer) clearInterval(syncTimer);
     document.getElementById('adminView').classList.add('hidden');
     document.getElementById('waitressView').classList.add('hidden');
@@ -794,6 +912,7 @@
 
   function enterApp() {
     document.getElementById('loginScreen').classList.add('hidden');
+    lastLowSupplySignature = '';
     if (currentUser.role === 'admin') {
       document.getElementById('waitressView').classList.add('hidden');
       document.getElementById('adminView').classList.remove('hidden');
@@ -802,6 +921,7 @@
       fillConfigForm();
       renderUsersList();
     } else {
+      closeLowSupplyModal();
       document.getElementById('adminView').classList.add('hidden');
       document.getElementById('waitressView').classList.remove('hidden');
       document.getElementById('waitressUserLabel').textContent = 'Mesera: ' + currentUser.name;
@@ -1291,6 +1411,7 @@ Nota: Comprobante digital informativo.`
         const finalOrder = { ...order, paymentMethod: patchBody.paymentMethod };
         await recordSale(finalOrder);
         await discountStock(finalOrder);
+        await discountSuppliesByOrder(finalOrder);
         delete selectedPaymentDrafts[orderId];
         showToast(`Cobro registrado: ${formatMoney(finalOrder.total)} (${finalOrder.paymentMethod})`);
       }
@@ -1307,6 +1428,94 @@ Nota: Comprobante digital informativo.`
     await Promise.all(delivered.map(o => fetch(`${CLEAN_DB_URL}/pedidos/${o.id}.json`, { method: 'DELETE' })));
     showToast('Pedidos entregados limpiados de la pantalla.');
     syncAll();
+  }
+
+  // ================= ALERTAS Y DESCUENTO DE INSUMOS =================
+  function getAffectedMenuProducts(supplyKey) {
+    return PRODUCTS
+      .filter(p => PRODUCT_RECIPES[p.id] && PRODUCT_RECIPES[p.id][supplyKey] !== undefined)
+      .map(p => p.name);
+  }
+
+  function checkLowSupplies(forceOpen = false) {
+    if (!currentUser || currentUser.role !== 'admin') return;
+
+    const lowItems = Object.keys(suppliesMap)
+      .map(key => {
+        const s = suppliesMap[key];
+        const qty = Number(s.qty) || 0;
+        const minQty = s.minQty !== undefined ? Number(s.minQty) : 2;
+        return { key, ...s, qty, minQty };
+      })
+      .filter(s => s.qty <= s.minQty);
+
+    if (lowItems.length === 0) {
+      lastLowSupplySignature = '';
+      closeLowSupplyModal();
+      return;
+    }
+
+    const signature = lowItems.map(i => `${i.key}:${i.qty}:${i.minQty}`).sort().join('|');
+    if (!forceOpen && signature === lastLowSupplySignature) return;
+    lastLowSupplySignature = signature;
+
+    const listEl = document.getElementById('lowSupplyList');
+    listEl.innerHTML = lowItems.map(item => {
+      const affected = getAffectedMenuProducts(item.key);
+      const affectedText = affected.length > 0
+        ? affected.map(escapeHtml).join(', ')
+        : 'Insumo general';
+      return `
+        <div class="alert-supply-item">
+          <div><strong>${escapeHtml(item.name)}</strong>: quedan <b>${item.qty} ${escapeHtml(item.unit || 'unidades')}</b> (minimo: ${item.minQty})</div>
+          <div style="font-size:0.82rem; color:#7f1d1d; margin-top:4px;">
+            <b>Afecta en el menu:</b> ${affectedText}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('lowSupplyModal').classList.remove('hidden');
+  }
+
+  function closeLowSupplyModal() {
+    const modal = document.getElementById('lowSupplyModal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function goToSupplyInventory() {
+    closeLowSupplyModal();
+    showAdminTab('inventario');
+  }
+
+  async function discountSuppliesByOrder(order) {
+    const updated = JSON.parse(JSON.stringify(suppliesMap));
+    let changed = false;
+
+    (order.items || []).forEach(item => {
+      const recipe = PRODUCT_RECIPES[item.id];
+      const qtySold = Number(item.qty) || 0;
+      if (!recipe || qtySold <= 0) return;
+
+      Object.keys(recipe).forEach(supplyKey => {
+        if (updated[supplyKey]) {
+          const used = recipe[supplyKey] * qtySold;
+          const nextQty = Math.max(0, Number((Number(updated[supplyKey].qty) - used).toFixed(2)));
+          updated[supplyKey].qty = nextQty;
+          changed = true;
+        }
+      });
+    });
+
+    if (changed) {
+      await fetch(`${CLEAN_DB_URL}/insumos.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated)
+      });
+      suppliesMap = updated;
+      checkLowSupplies(true);
+    }
   }
 
   // ================= INVENTARIO (PRODUCTOS E INSUMOS) =================
@@ -1346,15 +1555,25 @@ Nota: Comprobante digital informativo.`
     const keys = Object.keys(suppliesMap);
     grid.innerHTML = keys.map(k => {
       const s = suppliesMap[k];
+      const qty = Number(s.qty) || 0;
+      const minQty = s.minQty !== undefined ? Number(s.minQty) : 2;
+      const isLow = qty <= minQty;
       return `
-        <div class="inv-item">
+        <div class="inv-item ${isLow ? 'low-stock' : ''}">
           <div>
             <div style="font-weight:700; font-size:0.9rem;">${escapeHtml(s.name)}</div>
             <div style="font-size:0.75rem; color:var(--muted);">Unidad: ${escapeHtml(s.unit || 'unidades')}</div>
           </div>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <input type="number" min="0" step="0.5" class="inv-input" id="inv-sup-${escapeHtml(k)}" value="${Number(s.qty) || 0}">
-            <button class="btn btn-outline" style="padding:5px 8px; font-size:0.78rem;" onclick="deleteSupply('${escapeHtml(k)}')">X</button>
+          <div class="inv-controls">
+            <div>
+              <span class="mini-label">Actual</span>
+              <input type="number" min="0" step="0.5" class="inv-input" id="inv-sup-${escapeHtml(k)}" value="${qty}">
+            </div>
+            <div>
+              <span class="mini-label">Minimo</span>
+              <input type="number" min="0" step="0.5" class="inv-input" id="inv-sup-min-${escapeHtml(k)}" value="${minQty}">
+            </div>
+            <button class="btn btn-outline" style="padding:5px 8px; font-size:0.78rem; margin-top:14px;" onclick="deleteSupply('${escapeHtml(k)}')">X</button>
           </div>
         </div>
       `;
@@ -1364,10 +1583,12 @@ Nota: Comprobante digital informativo.`
   async function saveSupplyInventory() {
     const updated = {};
     Object.keys(suppliesMap).forEach(k => {
-      const el = document.getElementById(`inv-sup-${k}`);
+      const qtyEl = document.getElementById(`inv-sup-${k}`);
+      const minEl = document.getElementById(`inv-sup-min-${k}`);
       updated[k] = {
         ...suppliesMap[k],
-        qty: el ? Math.max(0, parseFloat(el.value) || 0) : suppliesMap[k].qty
+        qty: qtyEl ? Math.max(0, parseFloat(qtyEl.value) || 0) : suppliesMap[k].qty,
+        minQty: minEl ? Math.max(0, parseFloat(minEl.value) || 0) : (suppliesMap[k].minQty ?? 2)
       };
     });
     await fetch(`${CLEAN_DB_URL}/insumos.json`, {
@@ -1376,16 +1597,19 @@ Nota: Comprobante digital informativo.`
       body: JSON.stringify(updated)
     });
     suppliesMap = updated;
+    renderSupplyInventory();
     showToast('Inventario de insumos guardado.');
+    checkLowSupplies(true);
   }
 
   async function addSupply() {
     const name = document.getElementById('newSupplyName').value.trim();
     const qty = parseFloat(document.getElementById('newSupplyQty').value) || 0;
+    const minQty = parseFloat(document.getElementById('newSupplyMin').value) || 2;
     const unit = document.getElementById('newSupplyUnit').value.trim() || 'unidades';
     if (!name) return alert('Escribe el nombre del insumo.');
     const key = 'ins_' + Date.now();
-    suppliesMap[key] = { name, qty, unit };
+    suppliesMap[key] = { name, qty, minQty, unit };
     await fetch(`${CLEAN_DB_URL}/insumos.json`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -1393,9 +1617,11 @@ Nota: Comprobante digital informativo.`
     });
     document.getElementById('newSupplyName').value = '';
     document.getElementById('newSupplyQty').value = '';
+    document.getElementById('newSupplyMin').value = '';
     document.getElementById('newSupplyUnit').value = '';
     renderSupplyInventory();
     showToast('Insumo agregado.');
+    checkLowSupplies(true);
   }
 
   async function deleteSupply(key) {
@@ -1408,6 +1634,7 @@ Nota: Comprobante digital informativo.`
     });
     renderSupplyInventory();
     showToast('Insumo eliminado.');
+    checkLowSupplies(false);
   }
 
   // ================= CONFIGURACION Y USUARIOS =================
@@ -1558,9 +1785,12 @@ Nota: Comprobante digital informativo.`
         if (invData) stockMap = invData;
       }
 
-      if (supRes.ok && isFirstLoad) {
+      if (supRes.ok) {
         const supData = await supRes.json();
         if (supData) suppliesMap = supData;
+        if (currentUser.role === 'admin') {
+          checkLowSupplies(false);
+        }
       }
 
       if (cfgRes.ok && isFirstLoad) {
