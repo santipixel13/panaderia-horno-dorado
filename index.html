@@ -151,21 +151,20 @@
     }
     .btn {
       width: 100%; padding: 12px; border: none; border-radius: 8px; font-weight: 700;
-      cursor: pointer; font-size: 0.95rem; margin-top: 10px; transition: 0.2s;
+      cursor: pointer; font-size: 0.95rem; margin-top: 12px; transition: 0.2s;
     }
     .btn-primary { background: var(--primary); color: white; }
     .btn-primary:hover { background: var(--primary-dark); }
-    .btn-success { background: var(--success); color: white; }
   </style>
 </head>
 <body>
 
 <header>
-  <div class="logo">🥐 Panadería El Horno Dorado</div>
-  <div class="subtitle">Pide recién horneado desde aquí</div>
+  <div class="logo" id="headerTitle">🥐 Panadería El Horno Dorado</div>
+  <div class="subtitle" id="headerSchedule">Pide recién horneado desde aquí</div>
 </header>
 
-<div id="toast">🔔 ¡Aviso de tu pedido!</div>
+<div id="toast">Aviso de tu pedido</div>
 
 <div class="container">
   <div id="clientLiveBox" class="live-status-box hidden"></div>
@@ -188,16 +187,7 @@
       </div>
 
       <div class="form-group">
-        <label>Tu Nombre *</label>
-        <input
-          type="text"
-          id="clientName"
-          placeholder="Ej: María Pérez"
-          oninput="this.value = this.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]/g, '')"
-        >
-      </div>
-      <div class="form-group">
-        <label>Tu WhatsApp / Teléfono *</label>
+        <label>Número de WhatsApp *</label>
         <input
           type="tel"
           id="clientPhone"
@@ -206,16 +196,7 @@
           oninput="this.value = this.value.replace(/[^0-9]/g, '')"
         >
       </div>
-      <div class="form-group">
-        <label>Cédula o NIT (para factura electrónica, opcional)</label>
-        <input
-          type="text"
-          id="clientDoc"
-          placeholder="Ej: 1020304050"
-          inputmode="numeric"
-          oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-        >
-      </div>
+
       <div class="form-group">
         <label>¿Con qué vas a pagar? *</label>
         <select id="clientPayment">
@@ -225,15 +206,43 @@
           <option value="Tarjeta">Tarjeta</option>
         </select>
       </div>
+
       <div class="form-group">
-        <label>Número de mesa</label>
+        <label>Modalidad del pedido *</label>
+        <select id="orderMode" onchange="toggleOrderMode()">
+          <option value="">Selecciona una opción</option>
+          <option value="en_mesa">En mesa</option>
+          <option value="recoger">Para recoger</option>
+        </select>
+      </div>
+
+      <div class="form-group hidden" id="tableNumberGroup">
+        <label>Número de mesa *</label>
         <input
           type="text"
-          id="clientNote"
+          id="clientTable"
           placeholder="Ej: 4"
           inputmode="numeric"
           oninput="this.value = this.value.replace(/[^0-9]/g, '')"
         >
+      </div>
+
+      <div class="form-group hidden" id="pickupTimeGroup">
+        <label>¿En cuánto tiempo vienes a recogerlo? *</label>
+        <select id="pickupTime">
+          <option value="">Selecciona el tiempo</option>
+          <option value="En 10 minutos">En 10 minutos</option>
+          <option value="En 15 minutos">En 15 minutos</option>
+          <option value="En 20 minutos">En 20 minutos</option>
+          <option value="En 25 minutos">En 25 minutos</option>
+          <option value="En 30 minutos">En 30 minutos</option>
+          <option value="En 35 minutos">En 35 minutos</option>
+          <option value="En 40 minutos">En 40 minutos</option>
+          <option value="En 45 minutos">En 45 minutos</option>
+          <option value="En 50 minutos">En 50 minutos</option>
+          <option value="En 55 minutos">En 55 minutos</option>
+          <option value="En 1 hora">En 1 hora</option>
+        </select>
       </div>
 
       <button class="btn btn-primary" id="btnSubmitOrder" onclick="submitOrder()">Enviar Pedido a la Panadería</button>
@@ -246,27 +255,27 @@
   const CLEAN_DB_URL = FIREBASE_URL.trim().replace(/\/+$/, '');
 
   const PRODUCTS = [
-    // 🍳 Desayunos
+    // Desayunos
     { id: 1, category: '🍳 Desayunos', icon: '🥚', name: 'Huevos Pericos con Arepa', desc: 'Con tomate, cebolla y café o chocolate', price: 11000 },
     { id: 2, category: '🍳 Desayunos', icon: '🍲', name: 'Caldo de Costilla', desc: 'Caldo tradicional con pan o arepa', price: 12000 },
     { id: 3, category: '🍳 Desayunos', icon: '🧀', name: 'Tamal Santafereño', desc: 'Acompañado de pan francés y chocolate', price: 14000 },
 
-    // 🍰 Postres
+    // Postres
     { id: 4, category: '🍰 Postres', icon: '🍰', name: 'Porción Tres Leches', desc: 'Bizcocho húmedo con crema suave', price: 6500 },
     { id: 5, category: '🍰 Postres', icon: '🍓', name: 'Cheesecake Frutos Rojos', desc: 'Base de galleta y salsa artesanal', price: 7500 },
     { id: 6, category: '🍰 Postres', icon: '🍪', name: 'Alfajor de Arequipe', desc: 'Con coco rallado en los bordes', price: 3000 },
 
-    // ☕ Bebidas Calientes
+    // Bebidas Calientes
     { id: 7, category: '☕ Bebidas Calientes', icon: '☕', name: 'Café Capuchino', desc: 'Espresso con leche cremada', price: 4500 },
     { id: 8, category: '☕ Bebidas Calientes', icon: '🍫', name: 'Chocolate Caliente', desc: 'Espumoso y tradicional', price: 4000 },
     { id: 9, category: '☕ Bebidas Calientes', icon: '🍵', name: 'Aromática de Frutas', desc: 'Infusión natural caliente', price: 2500 },
 
-    // 🥤 Bebidas Frías
+    // Bebidas Frías
     { id: 10, category: '🥤 Bebidas Frías', icon: '🍊', name: 'Jugo Natural de Naranja', desc: '100% exprimido al momento', price: 5000 },
     { id: 11, category: '🥤 Bebidas Frías', icon: '🧊', name: 'Café Helado', desc: 'Espresso frío con leche y hielo', price: 5500 },
     { id: 12, category: '🥤 Bebidas Frías', icon: '🍋', name: 'Limonada Natural', desc: 'Refrescante con hielo', price: 3500 },
 
-    // 🥖 Panes
+    // Panes
     { id: 13, category: '🥖 Panes', icon: '🥖', name: 'Pan Francés', desc: 'Corteza crujiente recién salido del horno', price: 1500 },
     { id: 14, category: '🥖 Panes', icon: '🥐', name: 'Croissant de Mantequilla', desc: 'Hojaldre suave 100% mantequilla', price: 3500 },
     { id: 15, category: '🥖 Panes', icon: '🫓', name: 'Pandebono Tradicional', desc: 'Calientito con queso fresco', price: 2500 },
@@ -278,10 +287,7 @@
   let cart = {};
   let stockMap = {};
   let knownOrderStatus = '';
-  let isPickupFormOpen = false;
-  let draftPickupTime = '';
   let lastRenderedClientHtml = '';
-  let syncIntervalId = null;
 
   function escapeHtml(text) {
     return String(text ?? '')
@@ -296,12 +302,16 @@
     return stockMap[productId] !== undefined ? Number(stockMap[productId]) : 10;
   }
 
-  function startSyncLoop() {
-    if (syncIntervalId) return;
-    syncIntervalId = setInterval(() => {
-      syncClientOrder();
-      syncInventory();
-    }, 3000);
+  function toggleOrderMode() {
+    const mode = document.getElementById('orderMode').value;
+    const tableGroup = document.getElementById('tableNumberGroup');
+    const pickupGroup = document.getElementById('pickupTimeGroup');
+
+    tableGroup.classList.toggle('hidden', mode !== 'en_mesa');
+    pickupGroup.classList.toggle('hidden', mode !== 'recoger');
+
+    if (mode !== 'en_mesa') document.getElementById('clientTable').value = '';
+    if (mode !== 'recoger') document.getElementById('pickupTime').value = '';
   }
 
   function playReadyBell() {
@@ -333,14 +343,31 @@
     return '$' + Number(num || 0).toLocaleString('es-CO');
   }
 
-  async function syncInventory() {
+  async function syncConfigAndInventory() {
     try {
-      const res = await fetch(`${CLEAN_DB_URL}/inventario.json`);
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data) {
-        stockMap = data;
-        renderMenu();
+      const [invRes, cfgRes] = await Promise.all([
+        fetch(`${CLEAN_DB_URL}/inventario.json`),
+        fetch(`${CLEAN_DB_URL}/config.json`)
+      ]);
+
+      if (invRes.ok) {
+        const data = await invRes.json();
+        if (data) {
+          stockMap = data;
+          renderMenu();
+        }
+      }
+
+      if (cfgRes.ok) {
+        const cfg = await cfgRes.json();
+        if (cfg) {
+          if (cfg.negocioNombre) {
+            document.getElementById('headerTitle').textContent = '🥐 ' + cfg.negocioNombre;
+          }
+          if (cfg.horarios) {
+            document.getElementById('headerSchedule').textContent = 'Horario: ' + cfg.horarios;
+          }
+        }
       }
     } catch (e) {}
   }
@@ -410,17 +437,18 @@
 
   async function submitOrder() {
     const ids = Object.keys(cart);
-    const name = document.getElementById('clientName').value.trim();
     const phone = document.getElementById('clientPhone').value.trim();
-    const clientDoc = document.getElementById('clientDoc').value.trim();
     const paymentMethod = document.getElementById('clientPayment').value;
-    const note = document.getElementById('clientNote').value.trim();
+    const mode = document.getElementById('orderMode').value;
+    const tableNum = document.getElementById('clientTable').value.trim();
+    const pickupTime = document.getElementById('pickupTime').value;
 
     if (ids.length === 0) return alert('Por favor selecciona al menos un producto.');
-    if (!name || !phone) return alert('Por favor escribe tu nombre y teléfono.');
-    if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(name)) return alert('El nombre solo debe contener letras.');
-    if (!/^[0-9]+$/.test(phone)) return alert('El teléfono solo debe contener números.');
+    if (!phone || !/^[0-9]+$/.test(phone)) return alert('Por favor ingresa un número de WhatsApp válido (solo números).');
     if (!paymentMethod) return alert('Por favor selecciona con qué vas a pagar.');
+    if (!mode) return alert('Por favor selecciona si es en mesa o para recoger.');
+    if (mode === 'en_mesa' && !tableNum) return alert('Por favor ingresa el número de mesa.');
+    if (mode === 'recoger' && !pickupTime) return alert('Por favor selecciona en cuánto tiempo vienes a recogerlo.');
 
     const btn = document.getElementById('btnSubmitOrder');
     btn.disabled = true;
@@ -437,16 +465,17 @@
       id: Date.now(),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       date: new Date().toLocaleDateString('es-CO'),
-      name,
+      name: 'Cliente',
       phone,
-      clientDoc: clientDoc || '222222222222', // Consumidor Final DIAN si no ingresa cédula
+      clientDoc: '222222222222',
       paymentMethod,
-      note,
+      note: mode === 'en_mesa' ? tableNum : '',
       items,
       total,
       status: 'pendiente',
-      deliveryChoice: null,
-      address: ''
+      deliveryChoice: mode,
+      address: mode === 'recoger' ? pickupTime : `Mesa ${tableNum}`,
+      createdBy: 'Cliente'
     };
 
     try {
@@ -456,24 +485,22 @@
         body: JSON.stringify(newOrder)
       });
 
-      if (!res.ok) throw new Error('Respuesta no válida de Firebase');
+      if (!res.ok) throw new Error('Error de Firebase');
 
       localStorage.setItem(MY_ORDER_KEY, String(newOrder.id));
       knownOrderStatus = 'pendiente';
-      isPickupFormOpen = false;
-      draftPickupTime = '';
       lastRenderedClientHtml = '';
 
       cart = {};
       renderMenu();
       renderCart();
-      document.getElementById('clientNote').value = '';
       document.getElementById('clientPayment').value = '';
-      showToast('✅ ¡Tu pedido fue enviado a la panadería!');
-      startSyncLoop();
+      document.getElementById('orderMode').value = '';
+      toggleOrderMode();
+      showToast('Tu pedido fue enviado a la panadería.');
       syncClientOrder();
     } catch (err) {
-      alert('Error de conexión al enviar el pedido. Revisa tu internet o las reglas de Firebase.');
+      alert('Error de conexión al enviar el pedido.');
     } finally {
       btn.disabled = false;
       btn.textContent = 'Enviar Pedido a la Panadería';
@@ -492,90 +519,44 @@
       const res = await fetch(`${CLEAN_DB_URL}/pedidos/${myId}.json`);
       if (!res.ok) return;
       const order = await res.json();
-      if (!order) {
+      if (!order || order.status === 'entregado') {
+        localStorage.removeItem(MY_ORDER_KEY);
+        lastRenderedClientHtml = '';
+        box.innerHTML = '';
         box.classList.add('hidden');
         return;
       }
 
       if (knownOrderStatus && knownOrderStatus !== 'listo' && order.status === 'listo') {
         playReadyBell();
-        showToast('🎉 ¡Tu pedido ya está listo!');
+        showToast('Tu pedido ya está listo.');
       }
       knownOrderStatus = order.status;
 
       box.classList.remove('hidden');
       box.classList.toggle('ready', order.status === 'listo');
 
-      const safeName = escapeHtml(order.name);
       const safePayment = escapeHtml(order.paymentMethod || 'No especificado');
+      const modalidadTexto = order.deliveryChoice === 'en_mesa'
+        ? `Mesa ${escapeHtml(order.note)}`
+        : `Para recoger (${escapeHtml(order.address)})`;
       const resumenItems = (order.items || [])
         .map(i => `${Number(i.qty) || 0}x ${escapeHtml(i.name)}`)
         .join(', ');
 
       let html = '';
-
       if (order.status === 'pendiente') {
         html = `
-          <strong>⏳ Tu pedido (#${String(order.id).slice(-4)}) está en preparación</strong>
+          <strong>Tu pedido (#${String(order.id).slice(-4)}) está en preparación</strong>
           <p style="margin-top:6px; font-size:0.92rem;"><b>Detalle:</b> ${resumenItems} — <b>Total: ${formatMoney(order.total)}</b></p>
-          <p style="margin-top:4px; font-size:0.9rem;"><b>Método de pago:</b> ${safePayment}</p>
-          <p style="margin-top:5px; color:var(--muted); font-size:0.9rem;">Hola <b>${safeName}</b>, estamos preparando tu orden. Te avisaremos aquí mismo en cuanto esté lista.</p>
+          <p style="margin-top:4px; font-size:0.9rem;"><b>Modalidad:</b> ${modalidadTexto} | <b>Pago:</b> ${safePayment}</p>
         `;
       } else if (order.status === 'listo') {
-        let choiceHtml = '';
-        if (!order.deliveryChoice) {
-          choiceHtml = `
-            <div style="margin-top:12px; padding-top:12px; border-top:1px solid #fcd34d;">
-              <p style="font-weight:700; margin-bottom:8px;">¿Cómo prefieres recibir tu pedido?</p>
-              <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-success" style="margin:0; flex:1; min-width:200px;" onclick="openPickupBox()">
-                  🏃 Voy a recogerlo a la panadería
-                </button>
-                <button type="button" class="btn btn-primary" style="margin:0; flex:1; min-width:200px;" onclick="setDeliveryChoice(${order.id}, 'en_panaderia')">
-                  🏪 Estoy en la panadería
-                </button>
-              </div>
-              <div id="pickupForm" class="${isPickupFormOpen ? '' : 'hidden'}" style="margin-top:12px; background:white; padding:12px; border-radius:8px; border:1px solid #15803d;">
-                <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:6px;">⏱️ ¿En cuánto tiempo vienes a recogerlo?</label>
-                <select
-                  id="pickupTimeSelect"
-                  onchange="draftPickupTime = this.value"
-                  style="width:100%; padding:10px; border-radius:8px; border:1px solid #15803d; margin-bottom:8px; font-size:0.95rem; background:white;"
-                >
-                  <option value="" ${draftPickupTime === '' ? 'selected' : ''}>Selecciona en cuánto tiempo...</option>
-                  <option value="En 5 minutos" ${draftPickupTime === 'En 5 minutos' ? 'selected' : ''}>En 5 minutos</option>
-                  <option value="En 10 minutos" ${draftPickupTime === 'En 10 minutos' ? 'selected' : ''}>En 10 minutos</option>
-                  <option value="En 15 minutos" ${draftPickupTime === 'En 15 minutos' ? 'selected' : ''}>En 15 minutos</option>
-                  <option value="En 20 minutos" ${draftPickupTime === 'En 20 minutos' ? 'selected' : ''}>En 20 minutos</option>
-                  <option value="En 30 minutos" ${draftPickupTime === 'En 30 minutos' ? 'selected' : ''}>En 30 minutos</option>
-                  <option value="En 45 minutos" ${draftPickupTime === 'En 45 minutos' ? 'selected' : ''}>En 45 minutos</option>
-                  <option value="En 1 hora" ${draftPickupTime === 'En 1 hora' ? 'selected' : ''}>En 1 hora</option>
-                </select>
-                <button type="button" class="btn btn-success" style="margin:0;" onclick="setDeliveryChoice(${order.id}, 'recoger')">
-                  ✅ Confirmar tiempo de recogida
-                </button>
-              </div>
-            </div>
-          `;
-        } else {
-          const msg = order.deliveryChoice === 'en_panaderia'
-            ? '✅ Listo, ya avisamos al panadero que <b>estás en la panadería</b>.'
-            : `✅ Listo, ya avisamos al panadero que vienes a recogerlo: <b>${escapeHtml(order.address || 'En camino')}</b>.`;
-          choiceHtml = `<p style="margin-top:10px; color:var(--success); font-size:0.95rem;">${msg}</p>`;
-        }
-
         html = `
-          <h3 style="color:#b45309;">🎉 ¡Tu pedido ya está LISTO!</h3>
-          <p style="margin-top:4px;">Hola <b>${safeName}</b>, tu orden (${resumenItems}) ya salió del horno.</p>
-          <p style="margin-top:4px; font-size:0.9rem;"><b>Método de pago:</b> ${safePayment}</p>
-          ${choiceHtml}
+          <h3 style="color:#b45309;">Tu pedido (#${String(order.id).slice(-4)}) ya está LISTO</h3>
+          <p style="margin-top:4px;"><b>Detalle:</b> ${resumenItems} — <b>Total: ${formatMoney(order.total)}</b></p>
+          <p style="margin-top:4px; font-size:0.9rem;"><b>Modalidad:</b> ${modalidadTexto} | <b>Pago:</b> ${safePayment}</p>
         `;
-      } else {
-        localStorage.removeItem(MY_ORDER_KEY);
-        lastRenderedClientHtml = '';
-        box.innerHTML = '';
-        box.classList.add('hidden');
-        return;
       }
 
       if (html !== lastRenderedClientHtml) {
@@ -585,47 +566,13 @@
     } catch (e) {}
   }
 
-  function openPickupBox() {
-    isPickupFormOpen = true;
-    lastRenderedClientHtml = '';
-    syncClientOrder();
-    const select = document.getElementById('pickupTimeSelect');
-    if (select) select.focus();
-  }
-
-  async function setDeliveryChoice(orderId, choice) {
-    let detail = '';
-    if (choice === 'recoger') {
-      const select = document.getElementById('pickupTimeSelect');
-      detail = (select ? select.value : draftPickupTime).trim();
-      if (!detail) {
-        alert('Por favor selecciona en cuánto tiempo vienes a recoger tu pedido.');
-        if (select) select.focus();
-        return;
-      }
-    }
-
-    try {
-      const res = await fetch(`${CLEAN_DB_URL}/pedidos/${orderId}.json`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deliveryChoice: choice, address: detail })
-      });
-      if (!res.ok) throw new Error('Error actualizando respuesta');
-      isPickupFormOpen = false;
-      draftPickupTime = '';
-      lastRenderedClientHtml = '';
-      showToast('📩 Tu respuesta fue enviada al panadero.');
-      syncClientOrder();
-    } catch (e) {
-      alert('No se pudo enviar tu respuesta. Revisa tu conexión.');
-    }
-  }
-
   renderMenu();
-  syncInventory();
+  syncConfigAndInventory();
   syncClientOrder();
-  startSyncLoop();
+  setInterval(() => {
+    syncClientOrder();
+    syncConfigAndInventory();
+  }, 3000);
 </script>
 </body>
 </html>

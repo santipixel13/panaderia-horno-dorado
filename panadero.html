@@ -3,26 +3,51 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Panadero - Pedidos, Inventario y Ventas</title>
+  <title>Sistema Interno - Panaderia El Horno Dorado</title>
   <style>
     :root {
       --primary: #b45309;
+      --primary-dark: #92400e;
       --bg: #fdf8f5;
-      --text: #292524;
+      --card: #ffffff;
+      --text: #1c1917;
       --muted: #78716c;
       --border: #e7e5e4;
       --success: #15803d;
       --info: #1d4ed8;
-      --dark-btn: #0f172a;
+      --dark: #0f172a;
+      --danger: #b91c1c;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    .hidden { display: none !important; }
 
+    /* LOGIN */
+    .login-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    }
+    .login-card h1 { font-size: 1.35rem; margin-bottom: 6px; color: var(--dark); }
+    .login-card p { font-size: 0.88rem; color: var(--muted); margin-bottom: 18px; }
+
+    /* HEADER & NAV */
     header {
       background: #1c1917;
       color: white;
-      padding: 16px 20px;
+      padding: 14px 20px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -31,19 +56,44 @@
       position: sticky;
       top: 0;
       z-index: 100;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
     }
-    .logo { font-size: 1.3rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .logo { font-size: 1.2rem; font-weight: 700; }
+    .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; }
     .badge {
       background: #ef4444;
       color: white;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       padding: 3px 10px;
       border-radius: 14px;
-      font-weight: bold;
+      font-weight: 700;
     }
 
-    .container { max-width: 1180px; margin: 20px auto; padding: 0 15px; }
+    .nav-bar {
+      background: white;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .nav-btn {
+      padding: 10px 20px;
+      border: 1px solid var(--border);
+      background: #fafaf9;
+      color: var(--text);
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    .nav-btn.active {
+      background: var(--dark);
+      color: white;
+      border-color: var(--dark);
+    }
+
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 15px; }
 
     #toast {
       position: fixed;
@@ -62,82 +112,62 @@
     }
     #toast.show { transform: translateY(0); }
 
+    /* FORM ELEMENTS & BUTTONS */
+    .form-group { margin-top: 12px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.94rem;
+      background: white;
+    }
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: 0.2s;
+    }
+    .btn-block { width: 100%; margin-top: 10px; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-dark { background: var(--dark); color: white; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-excel { background: #166534; color: white; }
+    .btn-whatsapp { background: #15803d; color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f5f5f4; }
+
+    /* CAJA - STATS */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
       margin-bottom: 18px;
     }
     .stat-card {
       background: white;
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+      border-radius: 10px;
+      padding: 14px;
       border-left: 5px solid var(--primary);
     }
     .stat-card.green { border-left-color: var(--success); }
     .stat-card.blue { border-left-color: var(--info); }
-    .stat-label { font-size: 0.82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
-    .stat-value { font-size: 1.45rem; font-weight: 700; margin-top: 6px; color: var(--text); }
-    .stat-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .stat-card.purple { border-left-color: #6d28d9; }
+    .stat-card.teal { border-left-color: #0f766e; }
+    .stat-card.slate { border-left-color: #334155; }
+    .stat-label { font-size: 0.78rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .stat-value { font-size: 1.35rem; font-weight: 700; margin-top: 5px; }
+    .stat-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
 
-    /* PANEL DE INVENTARIO ESTILO TARJETAS */
-    .inventory-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 20px;
-    }
-    .inventory-box h3 { font-size: 1.05rem; margin-bottom: 14px; color: #0f172a; }
-    .inventory-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .inv-item {
-      background: white;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 10px 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .inv-label {
-      font-weight: 700;
-      font-size: 0.92rem;
-      color: #0f172a;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .inv-input {
-      width: 72px;
-      padding: 8px;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      text-align: center;
-      font-size: 1rem;
-      font-weight: 700;
-      color: #0f172a;
-    }
-    .btn-save-inv {
-      background: var(--dark-btn);
-      color: white;
-      border: none;
-      border-radius: 10px;
-      padding: 12px 22px;
-      font-size: 0.95rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-save-inv:hover { background: #1e293b; }
-
-    .baker-toolbar {
+    .toolbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -150,131 +180,496 @@
       margin-bottom: 18px;
     }
 
-    .btn {
-      width: 100%; padding: 11px; border: none; border-radius: 8px; font-weight: 700;
-      cursor: pointer; font-size: 0.92rem; margin-top: 8px; transition: 0.2s;
-    }
-    .btn-success { background: var(--success); color: white; }
-    .btn-excel { background: #166534; color: white; }
-    .btn-whatsapp { background: #25D366; color: white; }
-    .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
-    .btn-outline:hover { background: #f5f5f4; }
-
     .orders-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
     .order-card {
-      background: white; border: 1px solid var(--border); border-radius: 12px;
-      padding: 16px; border-top: 5px solid var(--primary);
-      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      border-top: 5px solid var(--primary);
     }
     .order-card.status-listo { border-top-color: #16a34a; }
     .order-card.status-entregado { opacity: 0.65; border-top-color: #78716c; }
     .status-pill {
-      display: inline-block; padding: 3px 10px; border-radius: 12px;
-      font-size: 0.78rem; font-weight: 700;
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 700;
     }
     .pill-pendiente { background: #fef3c7; color: #92400e; }
     .pill-listo { background: #dcfce7; color: #166534; }
     .pill-entregado { background: #e7e5e4; color: #44403c; }
     .choice-banner {
-      margin-top: 10px; padding: 10px; border-radius: 8px;
-      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 0.9rem;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      font-size: 0.88rem;
+    }
+
+    /* MENU GRID (ADMIN PEDIDO & MESERA) */
+    .pos-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 20px; }
+    @media (max-width: 840px) { .pos-grid { grid-template-columns: 1fr; } }
+    .category-section {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .category-title {
+      font-size: 1.05rem;
+      color: var(--primary-dark);
+      margin-bottom: 10px;
+      padding-bottom: 5px;
+      border-bottom: 2px solid #fef3c7;
+    }
+    .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .product-card {
+      background: #fafaf9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .product-card.out-of-stock { opacity: 0.55; }
+    .qty-controls { display: flex; align-items: center; gap: 8px; }
+    .qty-btn {
+      width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--primary);
+      background: white; color: var(--primary); font-weight: bold; cursor: pointer;
+    }
+    .cart-box {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      height: fit-content;
+      position: sticky;
+      top: 75px;
+    }
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 0.9rem;
+    }
+
+    /* INVENTARIO Y CONFIGURACION */
+    .panel-box {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .panel-box h3 { font-size: 1.05rem; margin-bottom: 12px; color: var(--dark); }
+    .inv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .inv-item {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .inv-input {
+      width: 75px;
+      padding: 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .inline-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      align-items: end;
+      margin-top: 10px;
+    }
+    .user-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: #fafaf9;
+      flex-wrap: wrap;
+      gap: 8px;
     }
   </style>
 </head>
 <body>
 
-<header>
-  <div class="logo">👨‍🍳 Panel del Panadero — El Horno Dorado</div>
-  <div>Pendientes: <span class="badge" id="pendingBadge">0</span></div>
-</header>
+<div id="toast">Aviso del sistema</div>
 
-<div id="toast">🔔 ¡Nuevo pedido recibido!</div>
+<!-- PANTALLA DE INGRESO -->
+<div id="loginScreen" class="login-wrapper">
+  <div class="login-card">
+    <h1>Ingreso de Personal</h1>
+    <p>Panaderia El Horno Dorado - Administrador y Meseras</p>
+    <div class="form-group">
+      <label>Usuario</label>
+      <input type="text" id="loginUser" placeholder="Ej: admin o mesera1">
+    </div>
+    <div class="form-group">
+      <label>Contrasena</label>
+      <input type="password" id="loginPass" placeholder="Ingresa tu contrasena">
+    </div>
+    <button class="btn btn-dark btn-block" onclick="handleLogin()">Ingresar</button>
+    <p id="loginError" style="color:var(--danger); margin-top:10px; font-size:0.85rem;"></p>
+  </div>
+</div>
 
-<div class="container">
-  <!-- RESUMEN FINANCIERO EN PESOS -->
-  <div class="stats-grid">
-    <div class="stat-card blue">
-      <div class="stat-label">Pedidos entregados hoy</div>
-      <div class="stat-value" id="statCountToday">0</div>
-      <div class="stat-sub">Registrados en contabilidad</div>
+<!-- VISTA ADMINISTRADOR (PANADERO) -->
+<div id="adminView" class="hidden">
+  <header>
+    <div class="logo">Panel Administrador - El Horno Dorado</div>
+    <div class="header-right">
+      <span id="adminUserLabel">Usuario: admin</span>
+      <span>Pendientes: <span class="badge" id="pendingBadge">0</span></span>
+      <button class="btn btn-outline" style="padding:6px 12px;" onclick="logout()">Cerrar sesion</button>
     </div>
-    <div class="stat-card">
-      <div class="stat-label">Vendido hoy</div>
-      <div class="stat-value" id="statSalesToday">$0</div>
-      <div class="stat-sub" id="statDateLabel">Fecha de hoy</div>
+  </header>
+
+  <nav class="nav-bar">
+    <button class="nav-btn" id="nav-pedido" onclick="showAdminTab('pedido')">Pedido</button>
+    <button class="nav-btn active" id="nav-caja" onclick="showAdminTab('caja')">Caja</button>
+    <button class="nav-btn" id="nav-inventario" onclick="showAdminTab('inventario')">Inventario</button>
+    <button class="nav-btn" id="nav-config" onclick="showAdminTab('config')">Configuracion</button>
+  </nav>
+
+  <div class="container">
+    <!-- TAB 1: PEDIDO (MENU COMPLETO PARA ADMINISTRADOR) -->
+    <div id="tab-pedido" class="hidden">
+      <div class="pos-grid">
+        <div id="adminMenuContainer"></div>
+        <div class="cart-box">
+          <h3>Nuevo Pedido (Administrador)</h3>
+          <div id="adminCartItems" style="margin-top:10px; color:var(--muted); font-size:0.9rem;">Sin productos seleccionados.</div>
+          <div style="display:flex; justify-content:space-between; font-weight:700; font-size:1.1rem; margin-top:12px;">
+            <span>Total:</span>
+            <span id="adminCartTotal">$0</span>
+          </div>
+          <div class="form-group">
+            <label>Numero de WhatsApp (opcional)</label>
+            <input type="tel" id="adminOrderPhone" placeholder="Ej: 3001234567" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+          </div>
+          <div class="form-group">
+            <label>Metodo de pago *</label>
+            <select id="adminOrderPayment">
+              <option value="">Selecciona metodo</option>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Nequi">Nequi</option>
+              <option value="Tarjeta">Tarjeta</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Modalidad *</label>
+            <select id="adminOrderMode" onchange="toggleAdminOrderMode()">
+              <option value="en_mesa">En mesa</option>
+              <option value="recoger">Para recoger</option>
+            </select>
+          </div>
+          <div class="form-group" id="adminTableGroup">
+            <label>Numero de mesa *</label>
+            <input type="text" id="adminOrderTable" placeholder="Ej: 4" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+          </div>
+          <div class="form-group hidden" id="adminPickupGroup">
+            <label>Tiempo de recogida *</label>
+            <select id="adminOrderPickup">
+              <option value="">Selecciona el tiempo</option>
+              <option value="En 10 minutos">En 10 minutos</option>
+              <option value="En 15 minutos">En 15 minutos</option>
+              <option value="En 20 minutos">En 20 minutos</option>
+              <option value="En 25 minutos">En 25 minutos</option>
+              <option value="En 30 minutos">En 30 minutos</option>
+              <option value="En 35 minutos">En 35 minutos</option>
+              <option value="En 40 minutos">En 40 minutos</option>
+              <option value="En 45 minutos">En 45 minutos</option>
+              <option value="En 50 minutos">En 50 minutos</option>
+              <option value="En 55 minutos">En 55 minutos</option>
+              <option value="En 1 hora">En 1 hora</option>
+            </select>
+          </div>
+          <button class="btn btn-primary btn-block" onclick="submitInternalOrder('admin')">Registrar Pedido en Caja</button>
+        </div>
+      </div>
     </div>
-    <div class="stat-card green">
-      <div class="stat-label">Ganancia de hoy</div>
-      <div class="stat-value" id="statProfitToday">$0</div>
-      <div class="stat-sub" id="statMarginLabel">Margen estimado: 40%</div>
+
+    <!-- TAB 2: CAJA (GANANCIAS + METODOS DE PAGO + PEDIDOS POR COBRAR) -->
+    <div id="tab-caja">
+      <div class="stats-grid">
+        <div class="stat-card blue">
+          <div class="stat-label">Pedidos cobrados hoy</div>
+          <div class="stat-value" id="statCountToday">0</div>
+          <div class="stat-sub" id="statDateLabel">Hoy</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Vendido hoy</div>
+          <div class="stat-value" id="statSalesToday">$0</div>
+          <div class="stat-sub">Total ingresos del dia</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-label">Ganancia de hoy</div>
+          <div class="stat-value" id="statProfitToday">$0</div>
+          <div class="stat-sub" id="statMarginLabel">Margen estimado: 40%</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-label">Total ganado en el mes</div>
+          <div class="stat-value" id="statProfitMonth">$0</div>
+          <div class="stat-sub" id="statSalesMonth">Vendido mes: $0</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-label">Ganancia por Nequi</div>
+          <div class="stat-value" id="statProfitNequi">$0</div>
+          <div class="stat-sub" id="statSubNequi">Hoy: $0 | Vendido mes: $0</div>
+        </div>
+        <div class="stat-card teal">
+          <div class="stat-label">Ganancia en Efectivo</div>
+          <div class="stat-value" id="statProfitEfectivo">$0</div>
+          <div class="stat-sub" id="statSubEfectivo">Hoy: $0 | Vendido mes: $0</div>
+        </div>
+        <div class="stat-card slate">
+          <div class="stat-label">Ganancia por Tarjeta</div>
+          <div class="stat-value" id="statProfitTarjeta">$0</div>
+          <div class="stat-sub" id="statSubTarjeta">Hoy: $0 | Vendido mes: $0</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div>
+          <h2>Caja - Pedidos por Cobrar y Entregar</h2>
+          <small style="color:var(--muted);">Al marcar como Cobrado / Entregado se suma a ganancias y se descuenta del inventario.</small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-excel" onclick="exportToExcel()">Descargar Excel (.csv)</button>
+          <button class="btn btn-outline" onclick="playBell()">Probar Timbre</button>
+          <button class="btn btn-outline" onclick="clearDelivered()">Limpiar Entregados</button>
+        </div>
+      </div>
+
+      <div id="ordersContainer" class="orders-list"></div>
     </div>
-    <div class="stat-card green">
-      <div class="stat-label">Total ganado en el mes</div>
-      <div class="stat-value" id="statProfitMonth">$0</div>
-      <div class="stat-sub" id="statSalesMonth">Vendido mes: $0</div>
+
+    <!-- TAB 3: INVENTARIO (PRODUCTOS E INSUMOS) -->
+    <div id="tab-inventario" class="hidden">
+      <div class="panel-box">
+        <h3>Inventario de Productos Disponibles (Menu)</h3>
+        <div id="productInventoryGrid" class="inv-grid"></div>
+        <button class="btn btn-dark" onclick="saveProductInventory()">Guardar Cantidad de Productos</button>
+      </div>
+
+      <div class="panel-box">
+        <h3>Inventario de Insumos (Materia Prima)</h3>
+        <div id="supplyInventoryGrid" class="inv-grid"></div>
+        <button class="btn btn-dark" onclick="saveSupplyInventory()">Guardar Insumos</button>
+
+        <hr style="margin:18px 0; border:none; border-top:1px solid var(--border);">
+        <h4 style="font-size:0.95rem; margin-bottom:6px;">Agregar nuevo insumo</h4>
+        <div class="inline-form">
+          <div>
+            <label style="font-size:0.82rem; font-weight:600;">Nombre del insumo</label>
+            <input type="text" id="newSupplyName" placeholder="Ej: Levadura">
+          </div>
+          <div>
+            <label style="font-size:0.82rem; font-weight:600;">Cantidad</label>
+            <input type="number" min="0" id="newSupplyQty" placeholder="Ej: 5">
+          </div>
+          <div>
+            <label style="font-size:0.82rem; font-weight:600;">Unidad</label>
+            <input type="text" id="newSupplyUnit" placeholder="Ej: kg, litros, unidades">
+          </div>
+          <button class="btn btn-primary" onclick="addSupply()">Agregar Insumo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: CONFIGURACION -->
+    <div id="tab-config" class="hidden">
+      <div class="panel-box">
+        <h3>Configuracion General del Negocio</h3>
+        <div class="inline-form">
+          <div class="form-group" style="margin-top:0;">
+            <label>Nombre de la Panaderia</label>
+            <input type="text" id="cfgNombre" placeholder="Panaderia El Horno Dorado">
+          </div>
+          <div class="form-group" style="margin-top:0;">
+            <label>NIT (para factura)</label>
+            <input type="text" id="cfgNit" placeholder="900.000.000-1">
+          </div>
+          <div class="form-group" style="margin-top:0;">
+            <label>Direccion</label>
+            <input type="text" id="cfgDir" placeholder="Bogota, Colombia">
+          </div>
+        </div>
+        <div class="inline-form">
+          <div class="form-group" style="margin-top:0;">
+            <label>Horarios de atencion</label>
+            <input type="text" id="cfgHorarios" placeholder="Lunes a Domingo: 6:00 AM - 8:00 PM">
+          </div>
+          <div class="form-group" style="margin-top:0;">
+            <label>Domicilios activos</label>
+            <select id="cfgDomicilios">
+              <option value="si">Si - Permitir domicilios</option>
+              <option value="no">No - Solo mesa y recoger</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-dark" style="margin-top:14px;" onclick="saveGeneralConfig()">Guardar Configuracion</button>
+      </div>
+
+      <div class="panel-box">
+        <h3>Gestion de Usuarios y Meseras</h3>
+        <div id="usersListContainer" style="margin-bottom:14px;"></div>
+
+        <h4 style="font-size:0.95rem; margin-bottom:6px;">Crear nuevo usuario</h4>
+        <div class="inline-form">
+          <div>
+            <label style="font-size:0.82rem; font-weight:600;">Nombre completo</label>
+            <input type="text" id="newUserName" placeholder="Ej: Laura Gomez">
+          </div>
+          <div>
+            <label style="font-size:0.82rem; font-weight:600;">Usuario de ingreso</label>
+            <input type="text" id="newUserUsername" placeholder="Ej: mesera2">
+          </div>
+          <div>
+            <label style="font-size:0.82rem; font-weight:600;">Contrasena</label>
+            <input type="text" id="newUserPass" placeholder="Ej: 1234">
+          </div>
+          <div>
+            <label style="font-size:0.82rem; font-weight:600;">Rol</label>
+            <select id="newUserRole">
+              <option value="mesera">Mesera</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="addUser()">Crear Usuario</button>
+        </div>
+      </div>
     </div>
   </div>
+</div>
 
-  <!-- INVENTARIO / CANTIDAD DISPONIBLE -->
-  <div class="inventory-box">
-    <h3>📦 Cantidad Disponible (Inventario en Vivo)</h3>
-    <div id="inventoryGrid" class="inventory-grid"></div>
-    <button class="btn-save-inv" onclick="saveInventory()">💾 Guardar Cantidad Disponible</button>
-  </div>
-
-  <div class="baker-toolbar">
-    <div>
-      <h2>Pedidos de Clientes (En Vivo)</h2>
-      <small style="color:var(--muted);">Al marcar un pedido como <b>Entregado</b>, se descuenta el inventario y se registra en el Excel.</small>
+<!-- VISTA MESERA -->
+<div id="waitressView" class="hidden">
+  <header>
+    <div class="logo">Panel Mesera - El Horno Dorado</div>
+    <div class="header-right">
+      <span id="waitressUserLabel">Mesera</span>
+      <button class="btn btn-outline" style="padding:6px 12px;" onclick="logout()">Cerrar sesion</button>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn btn-excel" style="margin:0; width:auto;" onclick="exportToExcel()">📥 Descargar Excel (.csv)</button>
-      <button class="btn btn-outline" style="margin:0; width:auto;" onclick="playBell()">🔔 Activar / Probar Timbre</button>
-      <button class="btn btn-outline" style="margin:0; width:auto;" onclick="clearDelivered()">🧹 Limpiar Entregados</button>
+  </header>
+
+  <div class="container">
+    <div class="pos-grid">
+      <div id="waitressMenuContainer"></div>
+      <div class="cart-box">
+        <h3>Pedido de Mesa</h3>
+        <div id="waitressCartItems" style="margin-top:10px; color:var(--muted); font-size:0.9rem;">Sin productos seleccionados.</div>
+        <div style="display:flex; justify-content:space-between; font-weight:700; font-size:1.1rem; margin-top:12px;">
+          <span>Total:</span>
+          <span id="waitressCartTotal">$0</span>
+        </div>
+        <div class="form-group">
+          <label>Numero de mesa *</label>
+          <input type="text" id="waitressTable" placeholder="Ej: 5" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+        </div>
+        <div class="form-group">
+          <label>Metodo de pago *</label>
+          <select id="waitressPayment">
+            <option value="">Selecciona metodo</option>
+            <option value="Efectivo">Efectivo</option>
+            <option value="Nequi">Nequi</option>
+            <option value="Tarjeta">Tarjeta</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>WhatsApp del cliente (opcional)</label>
+          <input type="tel" id="waitressPhone" placeholder="Ej: 3001234567" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="submitInternalOrder('mesera')">Enviar Pedido a Caja</button>
+      </div>
     </div>
   </div>
-
-  <div id="ordersContainer" class="orders-list"></div>
 </div>
 
 <script>
-  // ================= CONFIGURACIÓN =================
   const FIREBASE_URL = 'https://mi-panaderia-ce121-default-rtdb.firebaseio.com/';
-  const MARGEN_GANANCIA = 0.40; // 40% de ganancia sobre venta
-
-  // Datos del negocio para el comprobante / factura por WhatsApp
-  const NEGOCIO_NOMBRE = 'Panadería El Horno Dorado';
-  const NEGOCIO_NIT = '900.000.000-1'; // Cámbialo por tu NIT real
-  const NEGOCIO_DIR = 'Bogotá, Colombia';
-  const IMPOCONSUMO_PCT = 0.08; // 8% impuesto al consumo (incluido en el precio)
-  // =================================================
-
   const CLEAN_DB_URL = FIREBASE_URL.trim().replace(/\/+$/, '');
+  const MARGEN_GANANCIA = 0.40;
+  const IMPOCONSUMO_PCT = 0.08;
+  const SESSION_KEY = 'panaderia_sesion_usuario';
 
   const PRODUCTS = [
-    { id: 1, icon: '🥚', name: 'Huevos Pericos con Arepa' },
-    { id: 2, icon: '🍲', name: 'Caldo de Costilla' },
-    { id: 3, icon: '🧀', name: 'Tamal Santafereño' },
-    { id: 4, icon: '🍰', name: 'Porción Tres Leches' },
-    { id: 5, icon: '🍓', name: 'Cheesecake Frutos Rojos' },
-    { id: 6, icon: '🍪', name: 'Alfajor de Arequipe' },
-    { id: 7, icon: '☕', name: 'Café Capuchino' },
-    { id: 8, icon: '🍫', name: 'Chocolate Caliente' },
-    { id: 9, icon: '🍵', name: 'Aromática de Frutas' },
-    { id: 10, icon: '🍊', name: 'Jugo Natural de Naranja' },
-    { id: 11, icon: '🧊', name: 'Café Helado' },
-    { id: 12, icon: '🍋', name: 'Limonada Natural' },
-    { id: 13, icon: '🥖', name: 'Pan Francés' },
-    { id: 14, icon: '🥐', name: 'Croissant de Mantequilla' },
-    { id: 15, icon: '🫓', name: 'Pandebono Tradicional' },
-    { id: 16, icon: '🍞', name: 'Pan de Chocolate' }
+    { id: 1, category: 'Desayunos', name: 'Huevos Pericos con Arepa', price: 11000 },
+    { id: 2, category: 'Desayunos', name: 'Caldo de Costilla', price: 12000 },
+    { id: 3, category: 'Desayunos', name: 'Tamal Santafereno', price: 14000 },
+    { id: 4, category: 'Postres', name: 'Porcion Tres Leches', price: 6500 },
+    { id: 5, category: 'Postres', name: 'Cheesecake Frutos Rojos', price: 7500 },
+    { id: 6, category: 'Postres', name: 'Alfajor de Arequipe', price: 3000 },
+    { id: 7, category: 'Bebidas Calientes', name: 'Cafe Capuchino', price: 4500 },
+    { id: 8, category: 'Bebidas Calientes', name: 'Chocolate Caliente', price: 4000 },
+    { id: 9, category: 'Bebidas Calientes', name: 'Aromatica de Frutas', price: 2500 },
+    { id: 10, category: 'Bebidas Frias', name: 'Jugo Natural de Naranja', price: 5000 },
+    { id: 11, category: 'Bebidas Frias', name: 'Cafe Helado', price: 5500 },
+    { id: 12, category: 'Bebidas Frias', name: 'Limonada Natural', price: 3500 },
+    { id: 13, category: 'Panes', name: 'Pan Frances', price: 1500 },
+    { id: 14, category: 'Panes', name: 'Croissant de Mantequilla', price: 3500 },
+    { id: 15, category: 'Panes', name: 'Pandebono Tradicional', price: 2500 },
+    { id: 16, category: 'Panes', name: 'Pan de Chocolate', price: 4000 }
   ];
 
-  let knownOrders = {};
-  let isFirstLoad = true;
+  const DEFAULT_SUPPLIES = {
+    leche: { name: 'Leche', qty: 20, unit: 'litros' },
+    huevos: { name: 'Huevos', qty: 60, unit: 'unidades' },
+    fresas: { name: 'Fresas', qty: 5, unit: 'kg' },
+    harina: { name: 'Harina de trigo', qty: 25, unit: 'kg' },
+    mantequilla: { name: 'Mantequilla', qty: 10, unit: 'kg' },
+    queso: { name: 'Queso fresco', qty: 8, unit: 'kg' },
+    cafe: { name: 'Cafe molido', qty: 4, unit: 'kg' },
+    azucar: { name: 'Azucar', qty: 15, unit: 'kg' }
+  };
+
+  const DEFAULT_CONFIG = {
+    negocioNombre: 'Panaderia El Horno Dorado',
+    negocioNit: '900.000.000-1',
+    negocioDir: 'Bogota, Colombia',
+    horarios: 'Lunes a Domingo: 6:00 AM - 8:00 PM',
+    domicilios: 'no',
+    usuarios: {
+      admin: { name: 'Administrador Principal', username: 'admin', pass: '1234', role: 'admin' },
+      mesera1: { name: 'Mesera 1', username: 'mesera1', pass: '1234', role: 'mesera' }
+    }
+  };
+
+  let currentUser = null;
+  let appConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  let stockMap = {};
+  let suppliesMap = JSON.parse(JSON.stringify(DEFAULT_SUPPLIES));
   let cachedOrdersList = [];
   let cachedSalesList = [];
-  let stockMap = {};
+  let knownOrders = {};
+  let isFirstLoad = true;
+  let adminCart = {};
+  let waitressCart = {};
+  let syncTimer = null;
 
   function escapeHtml(text) {
     return String(text ?? '')
@@ -285,25 +680,29 @@
       .replace(/'/g, '&#39;');
   }
 
+  function formatMoney(num) {
+    return '$' + Math.round(Number(num) || 0).toLocaleString('es-CO');
+  }
+
   function formatWhatsappPhone(phone) {
     const digits = String(phone ?? '').replace(/\D/g, '');
     return digits.length === 10 ? '57' + digits : digits;
   }
 
-  function formatMoney(num) {
-    return '$' + Math.round(Number(num) || 0).toLocaleString('es-CO');
-  }
-
   function getTodayKey() {
     const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
 
   function getMonthKey() {
     return getTodayKey().slice(0, 7);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 4500);
   }
 
   function playBell() {
@@ -316,112 +715,282 @@
       osc.type = 'sine';
       osc.frequency.setValueAtTime(660, ctx.currentTime);
       osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.28, ctx.currentTime);
+      gain.gain.setValueAtTime(0.25, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
       osc.start();
       osc.stop(ctx.currentTime + 0.6);
     } catch (e) {}
   }
 
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    setTimeout(() => t.classList.remove('show'), 5000);
-  }
-
-  function renderInventory() {
-    const grid = document.getElementById('inventoryGrid');
-    grid.innerHTML = PRODUCTS.map(p => {
-      const val = stockMap[p.id] !== undefined ? stockMap[p.id] : 10;
-      return `
-        <div class="inv-item">
-          <div class="inv-label"><span>${p.icon}</span> ${escapeHtml(p.name)}</div>
-          <input type="number" min="0" class="inv-input" id="inv-${p.id}" value="${val}">
-        </div>
-      `;
-    }).join('');
-  }
-
-  async function saveInventory() {
-    const newStock = {};
-    PRODUCTS.forEach(p => {
-      const el = document.getElementById(`inv-${p.id}`);
-      newStock[p.id] = Math.max(0, parseInt(el.value, 10) || 0);
-    });
+  // ================= LOGIN Y SESION =================
+  async function loadConfigFromFirebase() {
     try {
-      const res = await fetch(`${CLEAN_DB_URL}/inventario.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newStock)
-      });
-      if (!res.ok) throw new Error('Error guardando');
-      stockMap = newStock;
-      showToast('💾 Cantidad disponible guardada correctamente.');
-    } catch (e) {
-      alert('No se pudo guardar el inventario.');
+      const res = await fetch(`${CLEAN_DB_URL}/config.json`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data) {
+          appConfig = {
+            ...DEFAULT_CONFIG,
+            ...data,
+            usuarios: data.usuarios || DEFAULT_CONFIG.usuarios
+          };
+        }
+      }
+    } catch (e) {}
+  }
+
+  async function handleLogin() {
+    const user = document.getElementById('loginUser').value.trim().toLowerCase();
+    const pass = document.getElementById('loginPass').value.trim();
+    const errEl = document.getElementById('loginError');
+    errEl.textContent = '';
+
+    await loadConfigFromFirebase();
+    const users = Object.values(appConfig.usuarios || {});
+    const found = users.find(u => String(u.username).toLowerCase() === user && String(u.pass) === pass);
+
+    if (!found) {
+      errEl.textContent = 'Usuario o contrasena incorrectos.';
+      return;
+    }
+
+    currentUser = found;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(found));
+    enterApp();
+  }
+
+  function logout() {
+    localStorage.removeItem(SESSION_KEY);
+    currentUser = null;
+    if (syncTimer) clearInterval(syncTimer);
+    document.getElementById('adminView').classList.add('hidden');
+    document.getElementById('waitressView').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+    document.getElementById('loginPass').value = '';
+  }
+
+  function enterApp() {
+    document.getElementById('loginScreen').classList.add('hidden');
+    if (currentUser.role === 'admin') {
+      document.getElementById('waitressView').classList.add('hidden');
+      document.getElementById('adminView').classList.remove('hidden');
+      document.getElementById('adminUserLabel').textContent = 'Usuario: ' + currentUser.name;
+      showAdminTab('caja');
+      fillConfigForm();
+      renderUsersList();
+    } else {
+      document.getElementById('adminView').classList.add('hidden');
+      document.getElementById('waitressView').classList.remove('hidden');
+      document.getElementById('waitressUserLabel').textContent = 'Mesera: ' + currentUser.name;
+    }
+
+    isFirstLoad = true;
+    syncAll();
+    if (syncTimer) clearInterval(syncTimer);
+    syncTimer = setInterval(syncAll, 3000);
+  }
+
+  function showAdminTab(tabName) {
+    ['pedido', 'caja', 'inventario', 'config'].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      document.getElementById(`nav-${t}`).classList.toggle('active', t === tabName);
+    });
+    if (tabName === 'pedido') renderPosMenu('admin');
+    if (tabName === 'inventario') {
+      renderProductInventory();
+      renderSupplyInventory();
+    }
+    if (tabName === 'config') {
+      fillConfigForm();
+      renderUsersList();
     }
   }
 
-  function buildInvoiceMessage(order) {
-    const total = Number(order.total) || 0;
-    const base = Math.round(total / (1 + IMPOCONSUMO_PCT));
-    const impuesto = total - base;
-    const numFactura = `FE-${String(order.id).slice(-6)}`;
-    const fecha = order.date || getTodayKey();
-    const hora = order.time || '';
-    const docCliente = order.clientDoc || '222222222222';
-
-    const itemsTexto = (order.items || [])
-      .map(i => `• ${i.qty}x ${i.name} (${formatMoney(i.price)} c/u) = ${formatMoney(i.qty * i.price)}`)
-      .join('\n');
-
-    return encodeURIComponent(
-`*FACTURA ELECTRÓNICA DE VENTA (COMPROBANTE)*
-*${NEGOCIO_NOMBRE}*
-NIT: ${NEGOCIO_NIT}
-Dir: ${NEGOCIO_DIR}
-------------------------------
-*No. Factura:* ${numFactura}
-*Fecha:* ${fecha}  *Hora:* ${hora}
-*Cliente:* ${order.name}
-*Doc/NIT:* ${docCliente}
-*Tel:* ${order.phone}
-------------------------------
-*DETALLE:*
-${itemsTexto}
-------------------------------
-Subtotal (Base): ${formatMoney(base)}
-Impoconsumo (8%): ${formatMoney(impuesto)}
-*TOTAL A PAGAR: ${formatMoney(total)}*
-*Método de pago:* ${order.paymentMethod || 'No especificado'}
-------------------------------
-_Nota: Este es un comprobante digital informativo. La factura electrónica con validación previa CUFE y QR ante la DIAN se emite mediante proveedor tecnológico autorizado._`
-    );
+  // ================= POS (PEDIDO ADMIN Y MESERA) =================
+  function getStock(id) {
+    return stockMap[id] !== undefined ? Number(stockMap[id]) : 10;
   }
 
+  function toggleAdminOrderMode() {
+    const mode = document.getElementById('adminOrderMode').value;
+    document.getElementById('adminTableGroup').classList.toggle('hidden', mode !== 'en_mesa');
+    document.getElementById('adminPickupGroup').classList.toggle('hidden', mode !== 'recoger');
+  }
+
+  function renderPosMenu(target) {
+    const containerId = target === 'admin' ? 'adminMenuContainer' : 'waitressMenuContainer';
+    const cartObj = target === 'admin' ? adminCart : waitressCart;
+    const container = document.getElementById(containerId);
+    const categories = [...new Set(PRODUCTS.map(p => p.category))];
+
+    container.innerHTML = categories.map(cat => `
+      <div class="category-section">
+        <h3 class="category-title">${escapeHtml(cat)}</h3>
+        <div class="products-grid">
+          ${PRODUCTS.filter(p => p.category === cat).map(p => {
+            const avail = getStock(p.id);
+            const qty = cartObj[p.id] || 0;
+            const out = avail <= 0;
+            return `
+              <div class="product-card ${out ? 'out-of-stock' : ''}">
+                <div style="font-weight:700; font-size:0.94rem;">${escapeHtml(p.name)}</div>
+                <div style="font-size:0.78rem; color:var(--muted);">Disponibles: ${avail}</div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+                  <strong style="color:var(--primary);">${formatMoney(p.price)}</strong>
+                  <div class="qty-controls">
+                    <button class="qty-btn" onclick="updateInternalQty('${target}', ${p.id}, -1)" ${qty <= 0 ? 'disabled' : ''}>-</button>
+                    <span style="font-weight:700; min-width:16px; text-align:center;">${qty}</span>
+                    <button class="qty-btn" onclick="updateInternalQty('${target}', ${p.id}, 1)" ${qty >= avail || out ? 'disabled' : ''}>+</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function updateInternalQty(target, id, delta) {
+    const cartObj = target === 'admin' ? adminCart : waitressCart;
+    const avail = getStock(id);
+    const next = Math.max(0, Math.min(avail, (cartObj[id] || 0) + delta));
+    if (next === 0) delete cartObj[id];
+    else cartObj[id] = next;
+    renderPosMenu(target);
+    renderInternalCart(target);
+  }
+
+  function renderInternalCart(target) {
+    const cartObj = target === 'admin' ? adminCart : waitressCart;
+    const itemsEl = document.getElementById(target === 'admin' ? 'adminCartItems' : 'waitressCartItems');
+    const totalEl = document.getElementById(target === 'admin' ? 'adminCartTotal' : 'waitressCartTotal');
+    const ids = Object.keys(cartObj);
+
+    if (ids.length === 0) {
+      itemsEl.innerHTML = 'Sin productos seleccionados.';
+      totalEl.textContent = '$0';
+      return;
+    }
+
+    let total = 0;
+    itemsEl.innerHTML = ids.map(id => {
+      const p = PRODUCTS.find(x => x.id == id);
+      const sub = p.price * cartObj[id];
+      total += sub;
+      return `<div class="cart-item"><span>${cartObj[id]}x ${escapeHtml(p.name)}</span><strong>${formatMoney(sub)}</strong></div>`;
+    }).join('');
+    totalEl.textContent = formatMoney(total);
+  }
+
+  async function submitInternalOrder(target) {
+    const cartObj = target === 'admin' ? adminCart : waitressCart;
+    const ids = Object.keys(cartObj);
+    if (ids.length === 0) return alert('Selecciona al menos un producto.');
+
+    let phone = '', paymentMethod = '', mode = 'en_mesa', tableNum = '', pickupTime = '';
+
+    if (target === 'admin') {
+      phone = document.getElementById('adminOrderPhone').value.trim();
+      paymentMethod = document.getElementById('adminOrderPayment').value;
+      mode = document.getElementById('adminOrderMode').value;
+      tableNum = document.getElementById('adminOrderTable').value.trim();
+      pickupTime = document.getElementById('adminOrderPickup').value;
+
+      if (!paymentMethod) return alert('Selecciona el metodo de pago.');
+      if (mode === 'en_mesa' && !tableNum) return alert('Ingresa el numero de mesa.');
+      if (mode === 'recoger' && !pickupTime) return alert('Selecciona el tiempo de recogida.');
+    } else {
+      tableNum = document.getElementById('waitressTable').value.trim();
+      paymentMethod = document.getElementById('waitressPayment').value;
+      phone = document.getElementById('waitressPhone').value.trim();
+      if (!tableNum) return alert('Ingresa el numero de mesa.');
+      if (!paymentMethod) return alert('Selecciona el metodo de pago.');
+    }
+
+    let total = 0;
+    const items = ids.map(id => {
+      const p = PRODUCTS.find(x => x.id == id);
+      total += p.price * cartObj[id];
+      return { id: p.id, name: p.name, qty: cartObj[id], price: p.price };
+    });
+
+    const newOrder = {
+      id: Date.now(),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      date: new Date().toLocaleDateString('es-CO'),
+      name: currentUser.role === 'mesera' ? `Mesa ${tableNum} (${currentUser.name})` : 'Pedido en Caja',
+      phone: phone || 'Sin telefono',
+      clientDoc: '222222222222',
+      paymentMethod,
+      note: mode === 'en_mesa' ? tableNum : '',
+      items,
+      total,
+      status: 'pendiente',
+      deliveryChoice: mode,
+      address: mode === 'recoger' ? pickupTime : `Mesa ${tableNum}`,
+      createdBy: currentUser.name
+    };
+
+    try {
+      const res = await fetch(`${CLEAN_DB_URL}/pedidos/${newOrder.id}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newOrder)
+      });
+      if (!res.ok) throw new Error('Error guardando pedido');
+
+      if (target === 'admin') {
+        adminCart = {};
+        document.getElementById('adminOrderPhone').value = '';
+        document.getElementById('adminOrderTable').value = '';
+        document.getElementById('adminOrderPayment').value = '';
+      } else {
+        waitressCart = {};
+        document.getElementById('waitressTable').value = '';
+        document.getElementById('waitressPayment').value = '';
+        document.getElementById('waitressPhone').value = '';
+      }
+
+      renderPosMenu(target);
+      renderInternalCart(target);
+      showToast('Pedido enviado a Caja correctamente.');
+      syncAll();
+    } catch (e) {
+      alert('Error de conexion al registrar el pedido.');
+    }
+  }
+
+  // ================= CAJA Y ESTADISTICAS =================
   function renderStats(sales) {
     const todayKey = getTodayKey();
     const monthKey = getMonthKey();
 
-    let countToday = 0;
-    let salesToday = 0;
-    let profitToday = 0;
-    let salesMonth = 0;
-    let profitMonth = 0;
+    let countToday = 0, salesToday = 0, profitToday = 0, salesMonth = 0, profitMonth = 0;
+    const byMethod = {
+      Nequi: { profitMonth: 0, profitToday: 0, salesMonth: 0 },
+      Efectivo: { profitMonth: 0, profitToday: 0, salesMonth: 0 },
+      Tarjeta: { profitMonth: 0, profitToday: 0, salesMonth: 0 }
+    };
 
     sales.forEach(s => {
       const total = Number(s.total) || 0;
-      const profit = Number(s.profit) || (total * MARGEN_GANANCIA);
+      const profit = Number(s.profit) || Math.round(total * MARGEN_GANANCIA);
+      const pm = s.paymentMethod;
 
       if (s.dateKey === todayKey) {
         countToday += 1;
         salesToday += total;
         profitToday += profit;
+        if (byMethod[pm]) byMethod[pm].profitToday += profit;
       }
       if (s.monthKey === monthKey) {
         salesMonth += total;
         profitMonth += profit;
+        if (byMethod[pm]) {
+          byMethod[pm].profitMonth += profit;
+          byMethod[pm].salesMonth += total;
+        }
       }
     });
 
@@ -430,8 +999,48 @@ _Nota: Este es un comprobante digital informativo. La factura electrónica con v
     document.getElementById('statProfitToday').textContent = formatMoney(profitToday);
     document.getElementById('statProfitMonth').textContent = formatMoney(profitMonth);
     document.getElementById('statSalesMonth').textContent = `Vendido mes: ${formatMoney(salesMonth)}`;
-    document.getElementById('statDateLabel').textContent = `Hoy: ${todayKey}`;
+    document.getElementById('statDateLabel').textContent = `Fecha: ${todayKey}`;
     document.getElementById('statMarginLabel').textContent = `Margen estimado: ${Math.round(MARGEN_GANANCIA * 100)}%`;
+
+    document.getElementById('statProfitNequi').textContent = formatMoney(byMethod.Nequi.profitMonth);
+    document.getElementById('statSubNequi').textContent = `Hoy: ${formatMoney(byMethod.Nequi.profitToday)} | Vendido mes: ${formatMoney(byMethod.Nequi.salesMonth)}`;
+
+    document.getElementById('statProfitEfectivo').textContent = formatMoney(byMethod.Efectivo.profitMonth);
+    document.getElementById('statSubEfectivo').textContent = `Hoy: ${formatMoney(byMethod.Efectivo.profitToday)} | Vendido mes: ${formatMoney(byMethod.Efectivo.salesMonth)}`;
+
+    document.getElementById('statProfitTarjeta').textContent = formatMoney(byMethod.Tarjeta.profitMonth);
+    document.getElementById('statSubTarjeta').textContent = `Hoy: ${formatMoney(byMethod.Tarjeta.profitToday)} | Vendido mes: ${formatMoney(byMethod.Tarjeta.salesMonth)}`;
+  }
+
+  function buildInvoiceMessage(order) {
+    const total = Number(order.total) || 0;
+    const base = Math.round(total / (1 + IMPOCONSUMO_PCT));
+    const impuesto = total - base;
+    const numFactura = `FE-${String(order.id).slice(-6)}`;
+    const itemsTexto = (order.items || [])
+      .map(i => `- ${i.qty}x ${i.name} (${formatMoney(i.price)} c/u) = ${formatMoney(i.qty * i.price)}`)
+      .join('\n');
+
+    return encodeURIComponent(
+`FACTURA ELECTRONICA DE VENTA (COMPROBANTE)
+${appConfig.negocioNombre}
+NIT: ${appConfig.negocioNit}
+Dir: ${appConfig.negocioDir}
+------------------------------
+No. Factura: ${numFactura}
+Fecha: ${order.date || getTodayKey()} | Hora: ${order.time || ''}
+Tel: ${order.phone}
+------------------------------
+DETALLE:
+${itemsTexto}
+------------------------------
+Subtotal (Base): ${formatMoney(base)}
+Impoconsumo (8%): ${formatMoney(impuesto)}
+TOTAL A PAGAR: ${formatMoney(total)}
+Metodo de pago: ${order.paymentMethod || 'No especificado'}
+------------------------------
+Nota: Comprobante digital informativo.`
+    );
   }
 
   function renderBakerOrders(orders) {
@@ -440,59 +1049,62 @@ _Nota: Este es un comprobante digital informativo. La factura electrónica con v
 
     const container = document.getElementById('ordersContainer');
     if (orders.length === 0) {
-      container.innerHTML = '<p style="color:var(--muted);">No hay pedidos aún. Cuando un cliente pida desde su celular, aparecerá aquí al instante.</p>';
+      container.innerHTML = '<p style="color:var(--muted);">No hay pedidos registrados en Caja.</p>';
       return;
     }
 
     container.innerHTML = orders.map(o => {
-      const safeName = escapeHtml(o.name);
       const safePhone = escapeHtml(o.phone);
       const safePayment = escapeHtml(o.paymentMethod || 'No especificado');
       const safeNote = escapeHtml(o.note);
       const safeAddress = escapeHtml(o.address);
       const safeTime = escapeHtml(o.time);
       const safeStatus = escapeHtml(o.status);
+      const safeCreated = escapeHtml(o.createdBy || 'Cliente');
 
       const itemsHtml = (o.items || [])
-        .map(i => `<div>• <b>${Number(i.qty) || 0}x</b> ${escapeHtml(i.name)}</div>`)
+        .map(i => `<div>- <b>${Number(i.qty) || 0}x</b> ${escapeHtml(i.name)}</div>`)
         .join('');
 
-      let choiceInfo = '';
+      let modeBanner = '';
       if (o.deliveryChoice === 'recoger') {
-        choiceInfo = `<div class="choice-banner">🏃 <b>Cliente responde:</b> Viene a recogerlo (${safeAddress}).</div>`;
-      } else if (o.deliveryChoice === 'en_panaderia') {
-        choiceInfo = `<div class="choice-banner">🏪 <b>Cliente responde:</b> Ya está en la panadería.</div>`;
+        modeBanner = `<div class="choice-banner"><b>Para recoger:</b> ${safeAddress}</div>`;
+      } else if (o.deliveryChoice === 'en_mesa' || o.note) {
+        modeBanner = `<div class="choice-banner"><b>Consumo en mesa:</b> Mesa ${safeNote || safeAddress}</div>`;
       }
 
       const waInvoice = buildInvoiceMessage(o);
       const waPhone = formatWhatsappPhone(o.phone);
+      const hasPhone = waPhone.length >= 10;
 
       return `
         <div class="order-card status-${safeStatus}">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <strong>Pedido #${String(o.id).slice(-4)} • ${safeTime}</strong>
+            <strong>Pedido #${String(o.id).slice(-4)} - ${safeTime}</strong>
             <span class="status-pill pill-${safeStatus}">${safeStatus.toUpperCase()}</span>
           </div>
-          <div style="margin-bottom:8px;">
-            <div>👤 <b>${safeName}</b> (${safePhone})</div>
-            <div style="font-size:0.88rem; color:#1c1917; margin-top:2px;">💳 Pago: <b>${safePayment}</b></div>
-            ${o.note ? `<div style="font-size:0.85rem; color:#b45309;">🪑 Mesa: ${safeNote}</div>` : ''}
+          <div style="margin-bottom:8px; font-size:0.9rem;">
+            <div><b>Origen:</b> ${safeCreated}</div>
+            <div><b>WhatsApp:</b> ${safePhone}</div>
+            <div><b>Pago:</b> ${safePayment}</div>
           </div>
-          <div style="background:#fafaf9; padding:8px; border-radius:8px; font-size:0.92rem; margin-bottom:8px;">
+          <div style="background:#fafaf9; padding:8px; border-radius:8px; font-size:0.9rem; margin-bottom:8px;">
             ${itemsHtml}
             <div style="margin-top:6px; border-top:1px solid #e7e5e4; padding-top:4px; font-weight:700;">
               Total: ${formatMoney(o.total)}
             </div>
           </div>
-          ${choiceInfo}
+          ${modeBanner}
           ${o.status === 'pendiente' ? `
-            <button class="btn btn-success" onclick="changeOrderStatus(${o.id}, 'listo')">✅ Avisar al Celular: Pedido Listo</button>
+            <button class="btn btn-success btn-block" onclick="changeOrderStatus(${o.id}, 'listo')">Avisar: Pedido Listo</button>
           ` : ''}
-          <a href="https://wa.me/${waPhone}?text=${waInvoice}" target="_blank" style="text-decoration:none;">
-            <button class="btn btn-whatsapp" type="button">🧾 Enviar Factura por WhatsApp</button>
-          </a>
+          ${hasPhone ? `
+            <a href="https://wa.me/${waPhone}?text=${waInvoice}" target="_blank" style="text-decoration:none;">
+              <button class="btn btn-whatsapp btn-block" type="button">Enviar Factura por WhatsApp</button>
+            </a>
+          ` : ''}
           ${o.status !== 'entregado' ? `
-            <button class="btn btn-outline" onclick="changeOrderStatus(${o.id}, 'entregado')">📦 Marcar como Entregado</button>
+            <button class="btn btn-outline btn-block" onclick="changeOrderStatus(${o.id}, 'entregado')">Marcar como Cobrado / Entregado</button>
           ` : ''}
         </div>
       `;
@@ -502,24 +1114,19 @@ _Nota: Este es un comprobante digital informativo. La factura electrónica con v
   async function recordSale(order) {
     const total = Number(order.total) || 0;
     const profit = Math.round(total * MARGEN_GANANCIA);
-    const cost = total - profit;
-    const dateKey = getTodayKey();
-    const monthKey = getMonthKey();
-
     const saleEntry = {
       id: order.id,
-      dateKey,
-      monthKey,
+      dateKey: getTodayKey(),
+      monthKey: getMonthKey(),
       time: order.time || '',
-      clientName: order.name || '',
+      clientName: order.createdBy || 'Cliente',
       phone: order.phone || '',
       paymentMethod: order.paymentMethod || 'No especificado',
       itemsSummary: (order.items || []).map(i => `${i.qty}x ${i.name}`).join(' | '),
       total,
-      cost,
+      cost: total - profit,
       profit
     };
-
     await fetch(`${CLEAN_DB_URL}/ventas/${order.id}.json`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -541,7 +1148,6 @@ _Nota: Este es un comprobante digital informativo. La factura electrónica con v
       body: JSON.stringify(updated)
     });
     stockMap = updated;
-    renderInventory();
   }
 
   async function changeOrderStatus(orderId, newStatus) {
@@ -551,105 +1157,253 @@ _Nota: Este es un comprobante digital informativo. La factura electrónica con v
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
       });
-      if (!res.ok) throw new Error('Error actualizando estado');
-
+      if (!res.ok) throw new Error('Error');
       if (newStatus === 'entregado') {
         const order = cachedOrdersList.find(o => o.id == orderId);
         if (order) {
           await recordSale(order);
           await discountStock(order);
-          showToast(`💰 Venta registrada e inventario descontado: ${formatMoney(order.total)}`);
+          showToast(`Cobro registrado: ${formatMoney(order.total)} (${order.paymentMethod})`);
         }
       }
-
       syncAll();
     } catch (e) {
-      alert('Error de conexión al actualizar el pedido.');
+      alert('Error de conexion al actualizar pedido.');
     }
   }
 
   async function clearDelivered() {
     const delivered = cachedOrdersList.filter(o => o.status === 'entregado');
-    if (delivered.length === 0) {
-      return alert('No hay pedidos entregados para limpiar.');
-    }
-    if (!confirm(`¿Seguro que deseas quitar ${delivered.length} pedido(s) de la pantalla? (El historial en /ventas y el Excel se conservan).`)) {
-      return;
-    }
-    try {
-      await Promise.all(
-        delivered.map(o => fetch(`${CLEAN_DB_URL}/pedidos/${o.id}.json`, { method: 'DELETE' }))
-      );
-      showToast(`🧹 Se limpiaron ${delivered.length} tarjeta(s).`);
-      syncAll();
-    } catch (e) {
-      alert('Error de conexión al limpiar los pedidos entregados.');
-    }
+    if (delivered.length === 0) return alert('No hay pedidos entregados para limpiar.');
+    if (!confirm(`Quitar ${delivered.length} pedido(s) de la pantalla? (Las ventas en Excel se conservan).`)) return;
+    await Promise.all(delivered.map(o => fetch(`${CLEAN_DB_URL}/pedidos/${o.id}.json`, { method: 'DELETE' })));
+    showToast('Pedidos entregados limpiados de la pantalla.');
+    syncAll();
   }
 
+  // ================= INVENTARIO (PRODUCTOS E INSUMOS) =================
+  function renderProductInventory() {
+    const grid = document.getElementById('productInventoryGrid');
+    grid.innerHTML = PRODUCTS.map(p => {
+      const val = stockMap[p.id] !== undefined ? stockMap[p.id] : 10;
+      return `
+        <div class="inv-item">
+          <div>
+            <div style="font-weight:700; font-size:0.9rem;">${escapeHtml(p.name)}</div>
+            <div style="font-size:0.75rem; color:var(--muted);">${escapeHtml(p.category)}</div>
+          </div>
+          <input type="number" min="0" class="inv-input" id="inv-prod-${p.id}" value="${val}">
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function saveProductInventory() {
+    const newStock = {};
+    PRODUCTS.forEach(p => {
+      const el = document.getElementById(`inv-prod-${p.id}`);
+      newStock[p.id] = Math.max(0, parseInt(el.value, 10) || 0);
+    });
+    await fetch(`${CLEAN_DB_URL}/inventario.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newStock)
+    });
+    stockMap = newStock;
+    showToast('Inventario de productos guardado.');
+  }
+
+  function renderSupplyInventory() {
+    const grid = document.getElementById('supplyInventoryGrid');
+    const keys = Object.keys(suppliesMap);
+    grid.innerHTML = keys.map(k => {
+      const s = suppliesMap[k];
+      return `
+        <div class="inv-item">
+          <div>
+            <div style="font-weight:700; font-size:0.9rem;">${escapeHtml(s.name)}</div>
+            <div style="font-size:0.75rem; color:var(--muted);">Unidad: ${escapeHtml(s.unit || 'unidades')}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <input type="number" min="0" step="0.5" class="inv-input" id="inv-sup-${escapeHtml(k)}" value="${Number(s.qty) || 0}">
+            <button class="btn btn-outline" style="padding:5px 8px; font-size:0.78rem;" onclick="deleteSupply('${escapeHtml(k)}')">X</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function saveSupplyInventory() {
+    const updated = {};
+    Object.keys(suppliesMap).forEach(k => {
+      const el = document.getElementById(`inv-sup-${k}`);
+      updated[k] = {
+        ...suppliesMap[k],
+        qty: el ? Math.max(0, parseFloat(el.value) || 0) : suppliesMap[k].qty
+      };
+    });
+    await fetch(`${CLEAN_DB_URL}/insumos.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated)
+    });
+    suppliesMap = updated;
+    showToast('Inventario de insumos guardado.');
+  }
+
+  async function addSupply() {
+    const name = document.getElementById('newSupplyName').value.trim();
+    const qty = parseFloat(document.getElementById('newSupplyQty').value) || 0;
+    const unit = document.getElementById('newSupplyUnit').value.trim() || 'unidades';
+    if (!name) return alert('Escribe el nombre del insumo.');
+    const key = 'ins_' + Date.now();
+    suppliesMap[key] = { name, qty, unit };
+    await fetch(`${CLEAN_DB_URL}/insumos.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(suppliesMap)
+    });
+    document.getElementById('newSupplyName').value = '';
+    document.getElementById('newSupplyQty').value = '';
+    document.getElementById('newSupplyUnit').value = '';
+    renderSupplyInventory();
+    showToast('Insumo agregado.');
+  }
+
+  async function deleteSupply(key) {
+    if (!confirm('Eliminar este insumo?')) return;
+    delete suppliesMap[key];
+    await fetch(`${CLEAN_DB_URL}/insumos.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(suppliesMap)
+    });
+    renderSupplyInventory();
+    showToast('Insumo eliminado.');
+  }
+
+  // ================= CONFIGURACION Y USUARIOS =================
+  function fillConfigForm() {
+    document.getElementById('cfgNombre').value = appConfig.negocioNombre || '';
+    document.getElementById('cfgNit').value = appConfig.negocioNit || '';
+    document.getElementById('cfgDir').value = appConfig.negocioDir || '';
+    document.getElementById('cfgHorarios').value = appConfig.horarios || '';
+    document.getElementById('cfgDomicilios').value = appConfig.domicilios || 'no';
+  }
+
+  async function saveGeneralConfig() {
+    appConfig.negocioNombre = document.getElementById('cfgNombre').value.trim() || 'Panaderia El Horno Dorado';
+    appConfig.negocioNit = document.getElementById('cfgNit').value.trim();
+    appConfig.negocioDir = document.getElementById('cfgDir').value.trim();
+    appConfig.horarios = document.getElementById('cfgHorarios').value.trim();
+    appConfig.domicilios = document.getElementById('cfgDomicilios').value;
+
+    await fetch(`${CLEAN_DB_URL}/config.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(appConfig)
+    });
+    showToast('Configuracion guardada.');
+  }
+
+  function renderUsersList() {
+    const container = document.getElementById('usersListContainer');
+    const users = appConfig.usuarios || {};
+    container.innerHTML = Object.keys(users).map(k => {
+      const u = users[k];
+      return `
+        <div class="user-row">
+          <div>
+            <strong>${escapeHtml(u.name)}</strong> — Usuario: <code>${escapeHtml(u.username)}</code> — Rol: <b>${escapeHtml(u.role.toUpperCase())}</b>
+          </div>
+          ${u.username !== 'admin' ? `<button class="btn btn-danger" style="padding:5px 10px; font-size:0.8rem;" onclick="deleteUser('${escapeHtml(k)}')">Eliminar</button>` : '<span style="font-size:0.8rem; color:var(--muted);">Principal</span>'}
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function addUser() {
+    const name = document.getElementById('newUserName').value.trim();
+    const username = document.getElementById('newUserUsername').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    const pass = document.getElementById('newUserPass').value.trim();
+    const role = document.getElementById('newUserRole').value;
+
+    if (!name || !username || !pass) return alert('Completa nombre, usuario y contrasena.');
+    if (!appConfig.usuarios) appConfig.usuarios = {};
+    appConfig.usuarios[username] = { name, username, pass, role };
+
+    await fetch(`${CLEAN_DB_URL}/config.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(appConfig)
+    });
+    document.getElementById('newUserName').value = '';
+    document.getElementById('newUserUsername').value = '';
+    document.getElementById('newUserPass').value = '';
+    renderUsersList();
+    showToast('Usuario creado correctamente.');
+  }
+
+  async function deleteUser(key) {
+    if (!confirm('Eliminar este usuario?')) return;
+    delete appConfig.usuarios[key];
+    await fetch(`${CLEAN_DB_URL}/config.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(appConfig)
+    });
+    renderUsersList();
+    showToast('Usuario eliminado.');
+  }
+
+  // ================= EXPORTAR EXCEL (.CSV) =================
   function csvCell(val) {
-    const str = String(val ?? '').replace(/"/g, '""');
-    return `"${str}"`;
+    return `"${String(val ?? '').replace(/"/g, '""')}"`;
   }
 
   function exportToExcel() {
-    if (cachedSalesList.length === 0) {
-      return alert('Aún no hay ventas entregadas para exportar.');
-    }
-
+    if (cachedSalesList.length === 0) return alert('Aun no hay ventas cobradas para exportar.');
     const todayKey = getTodayKey();
     const monthKey = getMonthKey();
 
-    let countToday = 0;
-    let salesToday = 0;
-    let profitToday = 0;
-    let totalMesVendido = 0;
-    let totalMesGanado = 0;
+    let countToday = 0, salesToday = 0, profitToday = 0, totalMesVendido = 0, totalMesGanado = 0;
+    let ganNequi = 0, ganEfectivo = 0, ganTarjeta = 0;
 
     cachedSalesList.forEach(s => {
       const total = Number(s.total) || 0;
       const profit = Number(s.profit) || Math.round(total * MARGEN_GANANCIA);
-
-      if (s.dateKey === todayKey) {
-        countToday += 1;
-        salesToday += total;
-        profitToday += profit;
-      }
+      if (s.dateKey === todayKey) { countToday += 1; salesToday += total; profitToday += profit; }
       if (s.monthKey === monthKey) {
         totalMesVendido += total;
         totalMesGanado += profit;
+        if (s.paymentMethod === 'Nequi') ganNequi += profit;
+        if (s.paymentMethod === 'Efectivo') ganEfectivo += profit;
+        if (s.paymentMethod === 'Tarjeta') ganTarjeta += profit;
       }
     });
 
     const summaryRows = [
       ['RESUMEN DE VENTAS Y GANANCIAS', '', '', ''].map(csvCell).join(';'),
-      ['Pedidos entregados hoy', countToday, `Fecha: ${todayKey}`, ''].map(csvCell).join(';'),
-      ['Vendido hoy (COP)', salesToday, `Fecha: ${todayKey}`, ''].map(csvCell).join(';'),
-      ['Ganancia de hoy (COP)', profitToday, `Margen estimado: ${Math.round(MARGEN_GANANCIA * 100)}%`, ''].map(csvCell).join(';'),
+      ['Pedidos cobrados hoy', countToday, `Fecha: ${todayKey}`, ''].map(csvCell).join(';'),
+      ['Vendido hoy (COP)', salesToday, '', ''].map(csvCell).join(';'),
+      ['Ganancia de hoy (COP)', profitToday, `Margen: ${Math.round(MARGEN_GANANCIA * 100)}%`, ''].map(csvCell).join(';'),
       ['Total ganado en el mes (COP)', totalMesGanado, `Vendido mes (${monthKey}): ${formatMoney(totalMesVendido)}`, ''].map(csvCell).join(';'),
+      ['Ganancia Nequi mes (COP)', ganNequi, '', ''].map(csvCell).join(';'),
+      ['Ganancia Efectivo mes (COP)', ganEfectivo, '', ''].map(csvCell).join(';'),
+      ['Ganancia Tarjeta mes (COP)', ganTarjeta, '', ''].map(csvCell).join(';'),
       ''
     ];
 
-    const headers = [
-      'ID Pedido', 'Fecha', 'Hora', 'Cliente', 'Teléfono', 'Método de Pago',
-      'Productos', 'Total Vendido (COP)', 'Costo Estimado (COP)', 'Ganancia Neta (COP)'
-    ];
-
+    const headers = ['ID Pedido', 'Fecha', 'Hora', 'Origen', 'Telefono', 'Metodo de Pago', 'Productos', 'Total Vendido (COP)', 'Costo Estimado (COP)', 'Ganancia Neta (COP)'];
     const rows = cachedSalesList.map(s => {
       const total = Number(s.total) || 0;
       const profit = Number(s.profit) || Math.round(total * MARGEN_GANANCIA);
-      const cost = Number(s.cost) || (total - profit);
-
-      return [
-        s.id, s.dateKey || '', s.time || '', s.clientName || '', s.phone || '',
-        s.paymentMethod || '', s.itemsSummary || '', total, cost, profit
-      ].map(csvCell).join(';');
+      return [s.id, s.dateKey || '', s.time || '', s.clientName || '', s.phone || '', s.paymentMethod || '', s.itemsSummary || '', total, total - profit, profit].map(csvCell).join(';');
     });
 
     const csvContent = '\uFEFF' + [...summaryRows, headers.map(csvCell).join(';'), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-
     const a = document.createElement('a');
     a.href = url;
     a.download = `ventas_panaderia_${monthKey}.csv`;
@@ -659,18 +1413,37 @@ _Nota: Este es un comprobante digital informativo. La factura electrónica con v
     URL.revokeObjectURL(url);
   }
 
+  // ================= SINCRONIZACION =================
   async function syncAll() {
+    if (!currentUser) return;
     try {
-      const [ordersRes, salesRes, invRes] = await Promise.all([
+      const [ordersRes, salesRes, invRes, supRes, cfgRes] = await Promise.all([
         fetch(`${CLEAN_DB_URL}/pedidos.json`),
         fetch(`${CLEAN_DB_URL}/ventas.json`),
-        fetch(`${CLEAN_DB_URL}/inventario.json`)
+        fetch(`${CLEAN_DB_URL}/inventario.json`),
+        fetch(`${CLEAN_DB_URL}/insumos.json`),
+        fetch(`${CLEAN_DB_URL}/config.json`)
       ]);
 
-      if (invRes.ok && isFirstLoad) {
+      if (invRes.ok) {
         const invData = await invRes.json();
         if (invData) stockMap = invData;
-        renderInventory();
+      }
+
+      if (supRes.ok && isFirstLoad) {
+        const supData = await supRes.json();
+        if (supData) suppliesMap = supData;
+      }
+
+      if (cfgRes.ok && isFirstLoad) {
+        const cfgData = await cfgRes.json();
+        if (cfgData) appConfig = { ...DEFAULT_CONFIG, ...cfgData, usuarios: cfgData.usuarios || DEFAULT_CONFIG.usuarios };
+      }
+
+      if (currentUser.role === 'mesera') {
+        renderPosMenu('mesera');
+        isFirstLoad = false;
+        return;
       }
 
       if (ordersRes.ok) {
@@ -680,21 +1453,16 @@ _Nota: Este es un comprobante digital informativo. La factura electrónica con v
 
         if (!isFirstLoad) {
           orders.forEach(o => {
-            const prev = knownOrders[o.id];
-            if (!prev) {
+            if (!knownOrders[o.id]) {
               playBell();
-              showToast(`🔔 ¡Nuevo pedido de ${o.name}!`);
-            } else if (!prev.deliveryChoice && o.deliveryChoice) {
-              playBell();
-              showToast(`📩 ${o.name} responde: ${o.deliveryChoice === 'recoger' ? 'Viene a recogerlo (' + o.address + ')' : 'Ya está en la panadería'}`);
+              showToast(`Nuevo pedido recibido (#${String(o.id).slice(-4)})`);
             }
           });
         }
 
         knownOrders = {};
-        orders.forEach(o => { knownOrders[o.id] = { status: o.status, deliveryChoice: o.deliveryChoice }; });
+        orders.forEach(o => { knownOrders[o.id] = o.status; });
         isFirstLoad = false;
-
         renderBakerOrders(orders);
       }
 
@@ -704,14 +1472,20 @@ _Nota: Este es un comprobante digital informativo. La factura electrónica con v
         cachedSalesList = sales;
         renderStats(sales);
       }
-    } catch (e) {
-      console.error('Error sincronizando:', e);
-    }
+    } catch (e) {}
   }
 
-  renderInventory();
-  syncAll();
-  setInterval(syncAll, 2500);
+  // Iniciar sesion guardada si existe
+  (async function init() {
+    await loadConfigFromFirebase();
+    const saved = localStorage.getItem(SESSION_KEY);
+    if (saved) {
+      try {
+        currentUser = JSON.parse(saved);
+        enterApp();
+      } catch (e) {}
+    }
+  })();
 </script>
 </body>
 </html>
