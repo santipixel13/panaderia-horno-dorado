@@ -112,7 +112,7 @@
     }
     #toast.show { transform: translateY(0); }
 
-    /* MODAL DE ALERTA DE INSUMOS EN LA MITAD DE LA PANTALLA */
+    /* MODAL DE ALERTA DE PRODUCTOS E INSUMOS EN LA MITAD DE LA PANTALLA */
     .alert-modal-overlay {
       position: fixed;
       top: 0;
@@ -131,7 +131,7 @@
       border-top: 6px solid #b91c1c;
       border-radius: 12px;
       width: 100%;
-      max-width: 520px;
+      max-width: 540px;
       padding: 22px;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
     }
@@ -140,13 +140,20 @@
       font-size: 1.2rem;
       margin-bottom: 8px;
     }
+    .alert-section-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #7f1d1d;
+      margin: 10px 0 6px;
+    }
     .alert-supply-list {
-      max-height: 260px;
+      max-height: 300px;
       overflow-y: auto;
       margin: 12px 0;
       border-top: 1px solid #e7e5e4;
       border-bottom: 1px solid #e7e5e4;
-      padding: 10px 0;
+      padding: 6px 0 10px;
     }
     .alert-supply-item {
       background: #fef2f2;
@@ -324,7 +331,7 @@
     .panel-box h3 { font-size: 1.05rem; margin-bottom: 12px; color: var(--dark); }
     .inv-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
       gap: 10px;
       margin-bottom: 14px;
     }
@@ -387,17 +394,17 @@
 
 <div id="toast">Aviso del sistema</div>
 
-<!-- ALERTA CENTRADA DE INSUMOS BAJOS (SOLO ADMINISTRADOR) -->
-<div id="lowSupplyModal" class="alert-modal-overlay hidden">
+<!-- ALERTA CENTRADA DE PRODUCTOS DEL MENU E INSUMOS BAJOS (SOLO ADMINISTRADOR) -->
+<div id="lowStockModal" class="alert-modal-overlay hidden">
   <div class="alert-modal-box">
-    <h2>Alerta: El insumo se esta acabando</h2>
+    <h2>Alerta: Productos o insumos por agotarse</h2>
     <p style="font-size:0.9rem; color:var(--muted);">
-      Los siguientes insumos alcanzaron su nivel minimo y afectan productos del menu:
+      Los siguientes elementos alcanzaron su nivel minimo:
     </p>
-    <div id="lowSupplyList" class="alert-supply-list"></div>
+    <div id="lowStockList" class="alert-supply-list"></div>
     <div class="alert-modal-actions">
-      <button class="btn btn-outline" onclick="closeLowSupplyModal()">Cerrar alerta</button>
-      <button class="btn btn-danger" onclick="goToSupplyInventory()">Ir a Inventario</button>
+      <button class="btn btn-outline" onclick="closeLowStockModal()">Cerrar alerta</button>
+      <button class="btn btn-danger" onclick="goToInventoryTab()">Ir a Inventario</button>
     </div>
   </div>
 </div>
@@ -555,6 +562,9 @@
     <div id="tab-inventario" class="hidden">
       <div class="panel-box">
         <h3>Inventario de Productos Disponibles (Menu)</h3>
+        <p style="font-size:0.84rem; color:var(--muted); margin-bottom:12px;">
+          Cuando la cantidad actual de un producto del menu sea menor o igual al minimo, aparecera la alerta en la mitad de la pantalla.
+        </p>
         <div id="productInventoryGrid" class="inv-grid"></div>
         <button class="btn btn-dark" onclick="saveProductInventory()">Guardar Cantidad de Productos</button>
       </div>
@@ -726,6 +736,7 @@
   const CLEAN_DB_URL = FIREBASE_URL.trim().replace(/\/+$/, '');
   const MARGEN_GANANCIA = 0.40;
   const IMPOCONSUMO_PCT = 0.08;
+  const DEFAULT_PRODUCT_MIN = 3;
   const SESSION_KEY = 'panaderia_sesion_usuario';
   const VALID_PAYMENTS = ['Efectivo', 'Nequi', 'Tarjeta'];
 
@@ -799,13 +810,14 @@
   let currentUser = null;
   let appConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
   let stockMap = {};
+  let productMinMap = {};
   let suppliesMap = JSON.parse(JSON.stringify(DEFAULT_SUPPLIES));
   let cachedOrdersList = [];
   let cachedSalesList = [];
   let knownOrders = {};
   let selectedPaymentDrafts = {};
   let isFirstLoad = true;
-  let lastLowSupplySignature = '';
+  let lastLowAlertSignature = '';
   let adminCart = {};
   let waitressCart = {};
   let syncTimer = null;
@@ -901,8 +913,8 @@
   function logout() {
     localStorage.removeItem(SESSION_KEY);
     currentUser = null;
-    lastLowSupplySignature = '';
-    closeLowSupplyModal();
+    lastLowAlertSignature = '';
+    closeLowStockModal();
     if (syncTimer) clearInterval(syncTimer);
     document.getElementById('adminView').classList.add('hidden');
     document.getElementById('waitressView').classList.add('hidden');
@@ -912,7 +924,7 @@
 
   function enterApp() {
     document.getElementById('loginScreen').classList.add('hidden');
-    lastLowSupplySignature = '';
+    lastLowAlertSignature = '';
     if (currentUser.role === 'admin') {
       document.getElementById('waitressView').classList.add('hidden');
       document.getElementById('adminView').classList.remove('hidden');
@@ -921,7 +933,7 @@
       fillConfigForm();
       renderUsersList();
     } else {
-      closeLowSupplyModal();
+      closeLowStockModal();
       document.getElementById('adminView').classList.add('hidden');
       document.getElementById('waitressView').classList.remove('hidden');
       document.getElementById('waitressUserLabel').textContent = 'Mesera: ' + currentUser.name;
@@ -962,6 +974,10 @@
   // ================= POS (PEDIDO ADMIN Y MESERA) =================
   function getStock(id) {
     return stockMap[id] !== undefined ? Number(stockMap[id]) : 10;
+  }
+
+  function getProductMin(id) {
+    return productMinMap[id] !== undefined ? Number(productMinMap[id]) : DEFAULT_PRODUCT_MIN;
   }
 
   function toggleAdminOrderMode() {
@@ -1387,6 +1403,35 @@ Nota: Comprobante digital informativo.`
     stockMap = updated;
   }
 
+  async function discountSuppliesByOrder(order) {
+    const updated = JSON.parse(JSON.stringify(suppliesMap));
+    let changed = false;
+
+    (order.items || []).forEach(item => {
+      const recipe = PRODUCT_RECIPES[item.id];
+      const qtySold = Number(item.qty) || 0;
+      if (!recipe || qtySold <= 0) return;
+
+      Object.keys(recipe).forEach(supplyKey => {
+        if (updated[supplyKey]) {
+          const used = recipe[supplyKey] * qtySold;
+          const nextQty = Math.max(0, Number((Number(updated[supplyKey].qty) - used).toFixed(2)));
+          updated[supplyKey].qty = nextQty;
+          changed = true;
+        }
+      });
+    });
+
+    if (changed) {
+      await fetch(`${CLEAN_DB_URL}/insumos.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated)
+      });
+      suppliesMap = updated;
+    }
+  }
+
   async function changeOrderStatus(orderId, newStatus) {
     const order = cachedOrdersList.find(o => o.id == orderId);
     let patchBody = { status: newStatus };
@@ -1414,6 +1459,7 @@ Nota: Comprobante digital informativo.`
         await discountSuppliesByOrder(finalOrder);
         delete selectedPaymentDrafts[orderId];
         showToast(`Cobro registrado: ${formatMoney(finalOrder.total)} (${finalOrder.paymentMethod})`);
+        checkLowInventory(true);
       }
       syncAll();
     } catch (e) {
@@ -1430,17 +1476,27 @@ Nota: Comprobante digital informativo.`
     syncAll();
   }
 
-  // ================= ALERTAS Y DESCUENTO DE INSUMOS =================
+  // ================= ALERTAS CENTRALIZADAS (MENU + INSUMOS) =================
   function getAffectedMenuProducts(supplyKey) {
     return PRODUCTS
       .filter(p => PRODUCT_RECIPES[p.id] && PRODUCT_RECIPES[p.id][supplyKey] !== undefined)
       .map(p => p.name);
   }
 
-  function checkLowSupplies(forceOpen = false) {
+  function checkLowInventory(forceOpen = false) {
     if (!currentUser || currentUser.role !== 'admin') return;
 
-    const lowItems = Object.keys(suppliesMap)
+    const lowProducts = PRODUCTS
+      .map(p => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        qty: getStock(p.id),
+        minQty: getProductMin(p.id)
+      }))
+      .filter(p => p.qty <= p.minQty);
+
+    const lowSupplies = Object.keys(suppliesMap)
       .map(key => {
         const s = suppliesMap[key];
         const qty = Number(s.qty) || 0;
@@ -1449,87 +1505,86 @@ Nota: Comprobante digital informativo.`
       })
       .filter(s => s.qty <= s.minQty);
 
-    if (lowItems.length === 0) {
-      lastLowSupplySignature = '';
-      closeLowSupplyModal();
+    if (lowProducts.length === 0 && lowSupplies.length === 0) {
+      lastLowAlertSignature = '';
+      closeLowStockModal();
       return;
     }
 
-    const signature = lowItems.map(i => `${i.key}:${i.qty}:${i.minQty}`).sort().join('|');
-    if (!forceOpen && signature === lastLowSupplySignature) return;
-    lastLowSupplySignature = signature;
+    const prodSig = lowProducts.map(p => `P${p.id}:${p.qty}:${p.minQty}`).join('|');
+    const supSig = lowSupplies.map(s => `S${s.key}:${s.qty}:${s.minQty}`).sort().join('|');
+    const signature = `${prodSig}||${supSig}`;
 
-    const listEl = document.getElementById('lowSupplyList');
-    listEl.innerHTML = lowItems.map(item => {
-      const affected = getAffectedMenuProducts(item.key);
-      const affectedText = affected.length > 0
-        ? affected.map(escapeHtml).join(', ')
-        : 'Insumo general';
-      return `
+    if (!forceOpen && signature === lastLowAlertSignature) return;
+    lastLowAlertSignature = signature;
+
+    const listEl = document.getElementById('lowStockList');
+    let html = '';
+
+    if (lowProducts.length > 0) {
+      html += `<div class="alert-section-title">Productos del menu por agotarse</div>`;
+      html += lowProducts.map(p => `
         <div class="alert-supply-item">
-          <div><strong>${escapeHtml(item.name)}</strong>: quedan <b>${item.qty} ${escapeHtml(item.unit || 'unidades')}</b> (minimo: ${item.minQty})</div>
-          <div style="font-size:0.82rem; color:#7f1d1d; margin-top:4px;">
-            <b>Afecta en el menu:</b> ${affectedText}
-          </div>
+          <div><strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.category)}): quedan <b>${p.qty} unidades</b> (minimo: ${p.minQty})</div>
         </div>
-      `;
-    }).join('');
+      `).join('');
+    }
 
-    document.getElementById('lowSupplyModal').classList.remove('hidden');
+    if (lowSupplies.length > 0) {
+      html += `<div class="alert-section-title">Insumos (materia prima) por agotarse</div>`;
+      html += lowSupplies.map(item => {
+        const affected = getAffectedMenuProducts(item.key);
+        const affectedText = affected.length > 0
+          ? affected.map(escapeHtml).join(', ')
+          : 'Insumo general';
+        return `
+          <div class="alert-supply-item">
+            <div><strong>${escapeHtml(item.name)}</strong>: quedan <b>${item.qty} ${escapeHtml(item.unit || 'unidades')}</b> (minimo: ${item.minQty})</div>
+            <div style="font-size:0.82rem; color:#7f1d1d; margin-top:4px;">
+              <b>Afecta en el menu:</b> ${affectedText}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    listEl.innerHTML = html;
+    document.getElementById('lowStockModal').classList.remove('hidden');
   }
 
-  function closeLowSupplyModal() {
-    const modal = document.getElementById('lowSupplyModal');
+  function closeLowStockModal() {
+    const modal = document.getElementById('lowStockModal');
     if (modal) modal.classList.add('hidden');
   }
 
-  function goToSupplyInventory() {
-    closeLowSupplyModal();
+  function goToInventoryTab() {
+    closeLowStockModal();
     showAdminTab('inventario');
-  }
-
-  async function discountSuppliesByOrder(order) {
-    const updated = JSON.parse(JSON.stringify(suppliesMap));
-    let changed = false;
-
-    (order.items || []).forEach(item => {
-      const recipe = PRODUCT_RECIPES[item.id];
-      const qtySold = Number(item.qty) || 0;
-      if (!recipe || qtySold <= 0) return;
-
-      Object.keys(recipe).forEach(supplyKey => {
-        if (updated[supplyKey]) {
-          const used = recipe[supplyKey] * qtySold;
-          const nextQty = Math.max(0, Number((Number(updated[supplyKey].qty) - used).toFixed(2)));
-          updated[supplyKey].qty = nextQty;
-          changed = true;
-        }
-      });
-    });
-
-    if (changed) {
-      await fetch(`${CLEAN_DB_URL}/insumos.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updated)
-      });
-      suppliesMap = updated;
-      checkLowSupplies(true);
-    }
   }
 
   // ================= INVENTARIO (PRODUCTOS E INSUMOS) =================
   function renderProductInventory() {
     const grid = document.getElementById('productInventoryGrid');
     grid.innerHTML = PRODUCTS.map(p => {
-      const val = stockMap[p.id] !== undefined ? stockMap[p.id] : 10;
+      const qty = getStock(p.id);
+      const minQty = getProductMin(p.id);
+      const isLow = qty <= minQty;
       return `
-        <div class="inv-item">
+        <div class="inv-item ${isLow ? 'low-stock' : ''}">
           <div>
             <div style="font-weight:700; font-size:0.9rem;">${escapeHtml(p.name)}</div>
             <div style="font-size:0.75rem; color:var(--muted);">${escapeHtml(p.category)}</div>
           </div>
-          <input type="number" min="0" class="inv-input" id="inv-prod-${p.id}" value="${val}">
+          <div class="inv-controls">
+            <div>
+              <span class="mini-label">Actual</span>
+              <input type="number" min="0" class="inv-input" id="inv-prod-${p.id}" value="${qty}">
+            </div>
+            <div>
+              <span class="mini-label">Minimo</span>
+              <input type="number" min="0" class="inv-input" id="inv-prod-min-${p.id}" value="${minQty}">
+            </div>
+          </div>
         </div>
       `;
     }).join('');
@@ -1537,17 +1592,32 @@ Nota: Comprobante digital informativo.`
 
   async function saveProductInventory() {
     const newStock = {};
+    const newMins = {};
     PRODUCTS.forEach(p => {
-      const el = document.getElementById(`inv-prod-${p.id}`);
-      newStock[p.id] = Math.max(0, parseInt(el.value, 10) || 0);
+      const qtyEl = document.getElementById(`inv-prod-${p.id}`);
+      const minEl = document.getElementById(`inv-prod-min-${p.id}`);
+      newStock[p.id] = Math.max(0, parseInt(qtyEl.value, 10) || 0);
+      newMins[p.id] = Math.max(0, parseInt(minEl.value, 10) || 0);
     });
-    await fetch(`${CLEAN_DB_URL}/inventario.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newStock)
-    });
+
+    await Promise.all([
+      fetch(`${CLEAN_DB_URL}/inventario.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newStock)
+      }),
+      fetch(`${CLEAN_DB_URL}/inventario_minimos.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newMins)
+      })
+    ]);
+
     stockMap = newStock;
+    productMinMap = newMins;
+    renderProductInventory();
     showToast('Inventario de productos guardado.');
+    checkLowInventory(true);
   }
 
   function renderSupplyInventory() {
@@ -1599,7 +1669,7 @@ Nota: Comprobante digital informativo.`
     suppliesMap = updated;
     renderSupplyInventory();
     showToast('Inventario de insumos guardado.');
-    checkLowSupplies(true);
+    checkLowInventory(true);
   }
 
   async function addSupply() {
@@ -1621,7 +1691,7 @@ Nota: Comprobante digital informativo.`
     document.getElementById('newSupplyUnit').value = '';
     renderSupplyInventory();
     showToast('Insumo agregado.');
-    checkLowSupplies(true);
+    checkLowInventory(true);
   }
 
   async function deleteSupply(key) {
@@ -1634,7 +1704,7 @@ Nota: Comprobante digital informativo.`
     });
     renderSupplyInventory();
     showToast('Insumo eliminado.');
-    checkLowSupplies(false);
+    checkLowInventory(false);
   }
 
   // ================= CONFIGURACION Y USUARIOS =================
@@ -1772,10 +1842,11 @@ Nota: Comprobante digital informativo.`
   async function syncAll() {
     if (!currentUser) return;
     try {
-      const [ordersRes, salesRes, invRes, supRes, cfgRes] = await Promise.all([
+      const [ordersRes, salesRes, invRes, invMinRes, supRes, cfgRes] = await Promise.all([
         fetch(`${CLEAN_DB_URL}/pedidos.json`),
         fetch(`${CLEAN_DB_URL}/ventas.json`),
         fetch(`${CLEAN_DB_URL}/inventario.json`),
+        fetch(`${CLEAN_DB_URL}/inventario_minimos.json`),
         fetch(`${CLEAN_DB_URL}/insumos.json`),
         fetch(`${CLEAN_DB_URL}/config.json`)
       ]);
@@ -1785,12 +1856,18 @@ Nota: Comprobante digital informativo.`
         if (invData) stockMap = invData;
       }
 
+      if (invMinRes.ok) {
+        const invMinData = await invMinRes.json();
+        if (invMinData) productMinMap = invMinData;
+      }
+
       if (supRes.ok) {
         const supData = await supRes.json();
         if (supData) suppliesMap = supData;
-        if (currentUser.role === 'admin') {
-          checkLowSupplies(false);
-        }
+      }
+
+      if (currentUser.role === 'admin') {
+        checkLowInventory(false);
       }
 
       if (cfgRes.ok && isFirstLoad) {
